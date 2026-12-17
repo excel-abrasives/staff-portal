@@ -64,10 +64,24 @@ export function ProductEditorPage() {
 
   if (isNew) {
     if (categoriesQuery.isLoading || industriesQuery.isLoading) {
-      return <LoadingSkeleton label="Loading product editor…" />;
+      return (
+        <div>
+          <PageHeader
+            title="New product"
+            subtitle="Create the product basics, then add variants and specifications."
+            backTo={{ to: "/products", label: "Products" }}
+          />
+          <LoadingSkeleton label="Loading product editor…" />
+        </div>
+      );
     }
   } else if (categoriesQuery.isLoading || industriesQuery.isLoading || productQuery.isLoading) {
-    return <LoadingSkeleton label="Loading product…" />;
+    return (
+      <div>
+        <PageHeader title="Edit product" backTo={{ to: "/products", label: "Products" }} />
+        <LoadingSkeleton label="Loading product…" />
+      </div>
+    );
   }
 
   const loadError = categoriesQuery.error ?? industriesQuery.error ?? (!isNew ? productQuery.error : null);

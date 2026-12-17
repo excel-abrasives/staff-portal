@@ -15,8 +15,19 @@ interface DataTableProps<T> {
   loading?: boolean;
   empty: ReactNode;
   onRowClick?: (row: T) => void;
+  /** Accessible name for clickable rows, e.g. "Edit category Abrasives". */
+  rowLabel?: (row: T) => string;
   caption?: string;
   minWidthClass?: string;
+}
+
+const INTERACTIVE_SELECTOR = "a, button, input, select, textarea, label, [role='button'], [role='switch']";
+
+/** True when a click originated from a control inside the row (those handle their own action). */
+function isInteractiveChild(row: HTMLElement, target: EventTarget | null): boolean {
+  if (!(target instanceof Element) || target === row) return false;
+  const interactive = target.closest(INTERACTIVE_SELECTOR);
+  return interactive !== null && row.contains(interactive);
 }
 
 export function DataTable<T>({
@@ -26,6 +37,7 @@ export function DataTable<T>({
   loading = false,
   empty,
   onRowClick,
+  rowLabel,
   caption,
   minWidthClass = "min-w-[720px]",
 }: DataTableProps<T>) {
@@ -65,8 +77,27 @@ export function DataTable<T>({
               : rows.map((row) => (
                   <tr
                     key={rowKey(row)}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={`border-b border-border transition-colors duration-150 last:border-0 ${
+                    tabIndex={onRowClick ? 0 : undefined}
+                    aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                    onClick={
+                      onRowClick
+                        ? (event) => {
+                            if (!isInteractiveChild(event.currentTarget, event.target)) onRowClick(row);
+                          }
+                        : undefined
+                    }
+                    onKeyDown={
+                      onRowClick
+                        ? (event) => {
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={`border-b border-border transition-colors duration-150 last:border-0 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus ${
                       onRowClick ? "cursor-pointer hover:bg-surface-2" : "hover:bg-surface-2/60"
                     }`}
                   >

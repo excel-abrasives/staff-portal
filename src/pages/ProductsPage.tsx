@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { apiErrorMessage, apiGet, apiPatch } from "../lib/api";
 import { formatIST } from "../lib/format";
@@ -19,6 +19,7 @@ const PAGE_SIZE = 20;
 const filterLabelClass = "font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase";
 
 export function ProductsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -163,15 +164,6 @@ export function ProductsPage() {
       className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
       cell: (product) => formatIST(product.updatedAt),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      cell: (product) => (
-        <Link to={`/products/${product.id}`} className={buttonClass("secondary", "sm")}>
-          Edit
-        </Link>
-      ),
-    },
   ];
 
   return (
@@ -267,7 +259,9 @@ export function ProductsPage() {
             rows={items}
             rowKey={(product) => product.id}
             caption="Products"
-            minWidthClass="min-w-[900px]"
+            rowLabel={(product) => `Open product ${product.name}`}
+            onRowClick={(product) => navigate(`/products/${product.id}`)}
+            minWidthClass="min-w-[820px]"
             empty={
               hasFilters ? (
                 <EmptyState

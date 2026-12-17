@@ -80,23 +80,19 @@ export function CategoriesPage() {
     {
       key: "actions",
       header: "Actions",
+      className: "whitespace-nowrap",
       cell: (category) => (
-        <div className="flex gap-1">
-          <Button variant="secondary" size="sm" onClick={() => setDrawer({ mode: "edit", category })}>
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-danger"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteTarget(category);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger"
+          onClick={() => {
+            setDeleteError(null);
+            setDeleteTarget(category);
+          }}
+        >
+          Delete
+        </Button>
       ),
     },
   ];
@@ -126,7 +122,9 @@ export function CategoriesPage() {
           rows={categories}
           rowKey={(category) => category.id}
           caption="Categories"
-          minWidthClass="min-w-[680px]"
+          rowLabel={(category) => `Edit category ${category.name}`}
+          onRowClick={(category) => setDrawer({ mode: "edit", category })}
+          minWidthClass="min-w-[640px]"
           empty={
             <EmptyState
               title="No categories yet"

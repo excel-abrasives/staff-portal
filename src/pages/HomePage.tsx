@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { firstAllowedPath } from "../lib/permissions";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
+import { PageHeader } from "../components/PageHeader";
 
 export function HomePage() {
   const { permissions, user, logout } = useAuth();
@@ -26,18 +27,21 @@ export function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-lg border border-border bg-surface p-6 text-center">
-      <h1 className="text-lg font-semibold text-ink">No sections available for your account</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted">
-        You are signed in as {user?.name} ({user?.role}), but your account does not have permission to use any
-        website admin section yet. Ask an administrator to grant the permissions you need.
-      </p>
-      <div className="mt-4">
-        <Button variant="secondary" loading={loggingOut} onClick={handleLogout}>
-          Log out
-        </Button>
+    <>
+      <PageHeader title="Home" />
+      <div className="mx-auto max-w-lg border border-border bg-surface p-6 text-center">
+        <h2 className="text-lg font-semibold text-ink">No sections available for your account</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          You are signed in as {user?.name} ({user?.role}), but your account does not have permission to use any
+          website admin section yet. Ask an administrator to grant the permissions you need.
+        </p>
+        <div className="mt-4">
+          <Button variant="secondary" loading={loggingOut} onClick={handleLogout}>
+            Log out
+          </Button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

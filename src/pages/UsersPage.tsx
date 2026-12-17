@@ -156,9 +156,6 @@ export function UsersPage() {
         const isSelf = currentUser?.id === user.id;
         return (
           <div className="flex flex-nowrap gap-1">
-            <Button variant="secondary" size="sm" onClick={() => setDrawer({ mode: "edit", user })}>
-              Edit
-            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -257,7 +254,9 @@ export function UsersPage() {
           rows={users}
           rowKey={(user) => user.id}
           caption="Users"
-          minWidthClass="min-w-[1040px]"
+          rowLabel={(user) => `Edit user ${user.name}`}
+          onRowClick={(user) => setDrawer({ mode: "edit", user })}
+          minWidthClass="min-w-[980px]"
           empty={
             <EmptyState
               title="No users yet"

@@ -72,23 +72,19 @@ export function RedirectsPage() {
     {
       key: "actions",
       header: "Actions",
+      className: "whitespace-nowrap",
       cell: (redirect) => (
-        <div className="flex gap-1">
-          <Button variant="secondary" size="sm" onClick={() => setDrawer({ mode: "edit", redirect })}>
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-danger"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteTarget(redirect);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger"
+          onClick={() => {
+            setDeleteError(null);
+            setDeleteTarget(redirect);
+          }}
+        >
+          Delete
+        </Button>
       ),
     },
   ];
@@ -116,7 +112,9 @@ export function RedirectsPage() {
           rows={redirects}
           rowKey={(redirect) => redirect.id}
           caption="Redirects"
-          minWidthClass="min-w-[860px]"
+          rowLabel={(redirect) => `Edit redirect ${redirect.fromPath}`}
+          onRowClick={(redirect) => setDrawer({ mode: "edit", redirect })}
+          minWidthClass="min-w-[780px]"
           empty={
             <EmptyState
               title="No redirects yet"

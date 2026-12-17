@@ -50,17 +50,26 @@ function fromSettings(data: SettingsData): SettingsFormState {
   };
 }
 
+const SETTINGS_SUBTITLE = "Company details, contact information, payment, PI numbering and tax defaults.";
+
 export function SettingsPage() {
   const query = useQuery({
     queryKey: ["settings"],
     queryFn: () => apiGet<SettingsData>("/settings"),
   });
 
-  if (query.isLoading) return <LoadingSkeleton label="Loading settings…" />;
+  if (query.isLoading) {
+    return (
+      <div>
+        <PageHeader title="Settings" subtitle={SETTINGS_SUBTITLE} />
+        <LoadingSkeleton label="Loading settings…" />
+      </div>
+    );
+  }
   if (query.isError || !query.data) {
     return (
       <div>
-        <PageHeader title="Settings" />
+        <PageHeader title="Settings" subtitle={SETTINGS_SUBTITLE} />
         {query.isError ? (
           <QueryErrorState
             title="Couldn't load settings"
@@ -221,7 +230,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     <div>
       <PageHeader
         title="Settings"
-        subtitle="Company details, contact information, payment, PI numbering and tax defaults."
+        subtitle={SETTINGS_SUBTITLE}
         actions={
           <Button type="submit" form="settings-form" loading={saving}>
             Save settings

@@ -83,22 +83,6 @@ export function EnquiriesPage() {
       className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
       cell: (enquiry) => formatIST(enquiry.createdAt),
     },
-    {
-      key: "open",
-      header: "",
-      cell: (enquiry) => (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            setSelectedId(enquiry.id);
-          }}
-          className="inline-flex h-8 items-center border border-border bg-surface px-2.5 font-mono text-[10px] font-medium tracking-[0.08em] text-ink uppercase transition-colors hover:bg-surface-2"
-        >
-          Open
-        </button>
-      ),
-    },
   ];
 
   return (
@@ -155,7 +139,8 @@ export function EnquiriesPage() {
             rows={items}
             rowKey={(enquiry) => enquiry.id}
             caption="Website enquiries"
-            minWidthClass="min-w-[980px]"
+            rowLabel={(enquiry) => `Read enquiry from ${enquiry.name}`}
+            minWidthClass="min-w-[860px]"
             onRowClick={(enquiry) => setSelectedId(enquiry.id)}
             empty={
               <EmptyState

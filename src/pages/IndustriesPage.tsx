@@ -95,23 +95,19 @@ export function IndustriesPage() {
     {
       key: "actions",
       header: "Actions",
+      className: "whitespace-nowrap",
       cell: (industry) => (
-        <div className="flex gap-1">
-          <Button variant="secondary" size="sm" onClick={() => setDrawer({ mode: "edit", industry })}>
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-danger"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteTarget(industry);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger"
+          onClick={() => {
+            setDeleteError(null);
+            setDeleteTarget(industry);
+          }}
+        >
+          Delete
+        </Button>
       ),
     },
   ];
@@ -139,7 +135,9 @@ export function IndustriesPage() {
           rows={industries}
           rowKey={(industry) => industry.id}
           caption="Industries"
-          minWidthClass="min-w-[700px]"
+          rowLabel={(industry) => `Edit industry ${industry.name}`}
+          onRowClick={(industry) => setDrawer({ mode: "edit", industry })}
+          minWidthClass="min-w-[640px]"
           empty={
             <EmptyState
               title="No industries yet"

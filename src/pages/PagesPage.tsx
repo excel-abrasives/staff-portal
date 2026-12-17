@@ -75,23 +75,19 @@ export function PagesPage() {
     {
       key: "actions",
       header: "Actions",
+      className: "whitespace-nowrap",
       cell: (page) => (
-        <div className="flex gap-1">
-          <Button variant="secondary" size="sm" onClick={() => setDrawer({ mode: "edit", page })}>
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-danger"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteTarget(page);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger"
+          onClick={() => {
+            setDeleteError(null);
+            setDeleteTarget(page);
+          }}
+        >
+          Delete
+        </Button>
       ),
     },
   ];
@@ -119,7 +115,9 @@ export function PagesPage() {
           rows={pages}
           rowKey={(page) => page.id}
           caption="Pages"
-          minWidthClass="min-w-[700px]"
+          rowLabel={(page) => `Edit page ${page.title}`}
+          onRowClick={(page) => setDrawer({ mode: "edit", page })}
+          minWidthClass="min-w-[620px]"
           empty={
             <EmptyState
               title="No pages yet"

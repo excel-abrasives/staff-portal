@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import type { Session } from "../lib/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Button } from "../components/Button";
-import { AlertIcon, CloseIcon, MenuIcon } from "../components/Icons";
+import { AlertIcon, CloseIcon, LogoutIcon, MenuIcon } from "../components/Icons";
+import { PageHeaderHostContext } from "./headerHost";
 
 interface NavItem {
   to: string;
@@ -46,6 +48,13 @@ function pageTitle(pathname: string): string {
   if (pathname === "/users") return "Users";
   if (pathname === "/settings") return "Settings";
   return "Excel Abrasives";
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
 }
 
 function SidebarNav({
@@ -121,6 +130,60 @@ function Brand({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+function AccountBlock({
+  user,
+  loggingOut,
+  onChangePassword,
+  onLogout,
+}: {
+  user: Session["user"];
+  loggingOut: boolean;
+  onChangePassword: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-1.5 border-t border-line px-2.5 py-2.5">
+      <button
+        type="button"
+        onClick={onChangePassword}
+        aria-label="Change password"
+        title="Change password"
+        className="flex min-w-0 flex-1 items-center gap-2.5 px-1.5 py-1.5 text-left transition-colors duration-150 hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-panel font-mono text-[11px] leading-none font-medium tracking-[0.04em] text-signal"
+        >
+          {initials(user.name)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[13px] leading-tight font-medium text-chalk">{user.name}</span>
+          <span className="mt-1 truncate font-mono text-[9px] leading-none tracking-[0.14em] text-mute uppercase">
+            {user.role}
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onLogout}
+        disabled={loggingOut}
+        aria-label="Log out"
+        title={loggingOut ? "Logging out…" : "Log out"}
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line text-chalk transition-colors duration-150 hover:border-signal hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {loggingOut ? (
+          <span
+            aria-hidden="true"
+            className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+          />
+        ) : (
+          <LogoutIcon className="h-4 w-4" />
+        )}
+      </button>
+    </div>
+  );
+}
+
 export function AppShell() {
   const { user, permissions, logout } = useAuth();
   const location = useLocation();
@@ -128,6 +191,13 @@ export function AppShell() {
   const [navOpen, setNavOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
+  const [headerPresent, setHeaderPresent] = useState(false);
+
+  const headerHost = useMemo(
+    () => ({ slot: headerSlot, setPresent: setHeaderPresent }),
+    [headerSlot],
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -156,20 +226,28 @@ export function AppShell() {
     }
   };
 
-  const title = pageTitle(location.pathname);
+  const openPasswordFromDrawer = () => {
+    setNavOpen(false);
+    setPasswordOpen(true);
+  };
+
+  const fallbackTitle = pageTitle(location.pathname);
 
   return (
     <div className="min-h-screen bg-bg text-ink">
       <aside className="theme-dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-sidebar lg:flex">
-        <div className="border-b border-line">
+        <div className="shrink-0 border-b border-line">
           <Brand />
         </div>
         <SidebarNav permissions={permissions} />
-        <div className="border-t border-line px-4 py-3">
-          <p className="font-mono text-[9px] leading-none tracking-[0.18em] text-mute-2 uppercase">
-            Faridabad · Since 1997
-          </p>
-        </div>
+        {user ? (
+          <AccountBlock
+            user={user}
+            loggingOut={loggingOut}
+            onChangePassword={() => setPasswordOpen(true)}
+            onLogout={() => void handleLogout()}
+          />
+        ) : null}
       </aside>
 
       {navOpen ? (
@@ -185,7 +263,7 @@ export function AppShell() {
             aria-label="Navigation menu"
             className="theme-dark flex h-full w-64 max-w-[82vw] flex-col border-r border-line bg-sidebar shadow-[24px_0_48px_-24px_rgba(0,0,0,0.65)]"
           >
-            <div className="flex items-center justify-between border-b border-line">
+            <div className="flex shrink-0 items-center justify-between border-b border-line">
               <div className="min-w-0 flex-1">
                 <Brand onNavigate={() => setNavOpen(false)} />
               </div>
@@ -199,18 +277,21 @@ export function AppShell() {
               </button>
             </div>
             <SidebarNav permissions={permissions} onNavigate={() => setNavOpen(false)} />
-            <div className="border-t border-line px-4 py-3">
-              <p className="font-mono text-[9px] leading-none tracking-[0.18em] text-mute-2 uppercase">
-                Faridabad · Since 1997
-              </p>
-            </div>
+            {user ? (
+              <AccountBlock
+                user={user}
+                loggingOut={loggingOut}
+                onChangePassword={openPasswordFromDrawer}
+                onLogout={() => void handleLogout()}
+              />
+            ) : null}
           </aside>
         </div>
       ) : null}
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-60">
         <header className="theme-dark sticky top-0 z-20 border-b border-line bg-topbar">
-          <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex min-h-14 w-full max-w-[1440px] items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6 lg:px-8">
             <button
               type="button"
               onClick={() => setNavOpen(true)}
@@ -219,25 +300,13 @@ export function AppShell() {
             >
               <MenuIcon className="h-5 w-5" />
             </button>
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] text-chalk">
-              {title}
-            </span>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              {user ? (
-                <div className="hidden text-right sm:block">
-                  <p className="max-w-[12rem] truncate text-[13px] leading-tight font-medium text-chalk">{user.name}</p>
-                  <p className="mt-0.5 font-mono text-[9px] leading-none tracking-[0.14em] text-mute uppercase">
-                    {user.role}
-                  </p>
-                </div>
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {!headerPresent ? (
+                <span className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em] text-chalk">
+                  {fallbackTitle}
+                </span>
               ) : null}
-              <Button variant="ghost" size="sm" aria-label="Change password" onClick={() => setPasswordOpen(true)}>
-                <span className="sm:hidden">Password</span>
-                <span className="hidden sm:inline">Change password</span>
-              </Button>
-              <Button variant="secondary" size="sm" loading={loggingOut} onClick={handleLogout}>
-                Log out
-              </Button>
+              <div ref={setHeaderSlot} className="min-w-0 flex-1" />
             </div>
           </div>
         </header>
@@ -257,7 +326,9 @@ export function AppShell() {
               </Button>
             </div>
           ) : null}
-          <Outlet />
+          <PageHeaderHostContext.Provider value={headerHost}>
+            <Outlet />
+          </PageHeaderHostContext.Provider>
         </main>
       </div>
 
