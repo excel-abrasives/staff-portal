@@ -1,0 +1,43 @@
+/** The 9 permission flags from docs/api-contract.md#permission-flags. */
+export const ALL_PERMISSIONS = [
+  "products.manage",
+  "enquiries.manage",
+  "settings.manage",
+  "users.manage",
+  "payments.approve",
+  "dispatch.mark",
+  "reports.export",
+  "proformas.view_all",
+  "visits.view_all",
+] as const;
+
+export const PERMISSION_LABELS: Record<string, string> = {
+  "products.manage": "Manage website catalogue (products, categories, industries, pages, redirects)",
+  "enquiries.manage": "Manage enquiries",
+  "settings.manage": "Manage settings",
+  "users.manage": "Manage users & permissions",
+  "payments.approve": "Approve payment claims",
+  "dispatch.mark": "Mark PIs dispatched",
+  "reports.export": "Export reports & view audit log",
+  "proformas.view_all": "View all proformas & customers",
+  "visits.view_all": "View all field visits",
+};
+
+export const ROLES = ["ADMIN", "EDITOR", "SALES_EXEC", "DISPATCH", "MANAGER"] as const;
+
+/** Ordered sections a user can land on if permitted. */
+export const HOME_SECTIONS: { to: string; permission: string }[] = [
+  { to: "/products", permission: "products.manage" },
+  { to: "/enquiries", permission: "enquiries.manage" },
+  { to: "/settings", permission: "settings.manage" },
+  { to: "/users", permission: "users.manage" },
+];
+
+export function firstAllowedPath(permissions: string[]): string | null {
+  const match = HOME_SECTIONS.find((section) => permissions.includes(section.permission));
+  return match ? match.to : null;
+}
+
+export function permissionLabel(flag: string): string {
+  return PERMISSION_LABELS[flag] ?? flag;
+}

@@ -1,0 +1,116 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./lib/auth";
+import { ToastProvider } from "./components/Toast";
+import { RequireAuth, RequirePermission } from "./components/RouteGuards";
+import { AppShell } from "./layout/AppShell";
+import { LoginPage } from "./pages/LoginPage";
+import { HomePage, NotFoundPage } from "./pages/HomePage";
+import { ProductsPage } from "./pages/ProductsPage";
+import { ProductEditorPage } from "./pages/ProductEditorPage";
+import { CategoriesPage } from "./pages/CategoriesPage";
+import { IndustriesPage } from "./pages/IndustriesPage";
+import { EnquiriesPage } from "./pages/EnquiriesPage";
+import { PagesPage } from "./pages/PagesPage";
+import { RedirectsPage } from "./pages/RedirectsPage";
+import { UsersPage } from "./pages/UsersPage";
+import { SettingsPage } from "./pages/SettingsPage";
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <ToastProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
+                <Route path="/" element={<HomePage />} />
+                <Route
+                  path="/products"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <ProductsPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/products/new"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <ProductEditorPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/products/:id"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <ProductEditorPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/categories"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <CategoriesPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/industries"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <IndustriesPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/enquiries"
+                  element={
+                    <RequirePermission permission="enquiries.manage">
+                      <EnquiriesPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/pages"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <PagesPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/redirects"
+                  element={
+                    <RequirePermission permission="products.manage">
+                      <RedirectsPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/users"
+                  element={
+                    <RequirePermission permission="users.manage">
+                      <UsersPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/settings"
+                  element={
+                    <RequirePermission permission="settings.manage">
+                      <SettingsPage />
+                    </RequirePermission>
+                  }
+                />
+              </Route>
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </ToastProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
