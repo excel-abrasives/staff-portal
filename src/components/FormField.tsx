@@ -1,9 +1,64 @@
-import type { ReactNode } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { EyeIcon, EyeOffIcon, LockIcon } from "./Icons";
 
 export const inputClass =
   "w-full rounded-none border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition-colors duration-150 focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
 
 export const textareaClass = `${inputClass} min-h-24 resize-y`;
+
+/** Icon-prefixed text input with a fixed 36px icon rail and matching left padding. */
+interface IconInputProps extends InputHTMLAttributes<HTMLInputElement> {
+  icon: ReactNode;
+  trailing?: ReactNode;
+  containerClassName?: string;
+}
+
+export function IconInput({ icon, trailing, containerClassName = "", className = "", ...props }: IconInputProps) {
+  return (
+    <div className={`group relative w-full min-w-0 ${containerClassName}`}>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-muted transition-colors duration-150 group-focus-within:text-ink"
+      >
+        {icon}
+      </span>
+      <input
+        {...props}
+        className={`${inputClass} pl-9 ${trailing ? "pr-10" : ""} ${className}`}
+      />
+      {trailing ? (
+        <span className="absolute inset-y-0 right-0 flex items-center pr-1.5">{trailing}</span>
+      ) : null}
+    </div>
+  );
+}
+
+type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
+
+/** Password input with a lock icon and a keyboard-accessible show/hide toggle. */
+export function PasswordInput({ className = "", ...props }: PasswordInputProps) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <IconInput
+      {...props}
+      type={visible ? "text" : "password"}
+      icon={<LockIcon className="h-4 w-4" />}
+      className={className}
+      trailing={
+        <button
+          type="button"
+          disabled={props.disabled}
+          onClick={() => setVisible((value) => !value)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          title={visible ? "Hide password" : "Show password"}
+          className="inline-flex h-8 w-8 items-center justify-center text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {visible ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+        </button>
+      }
+    />
+  );
+}
 
 export const selectClass = `${inputClass} pr-8`;
 

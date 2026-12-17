@@ -6,7 +6,8 @@ import type { ProductVariantInput, SpecGroup, SpecTable, Variant } from "../lib/
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Drawer } from "./Drawer";
-import { FormField, inputClass, textareaClass } from "./FormField";
+import { FormField, IconInput, inputClass, textareaClass } from "./FormField";
+import { HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "./Icons";
 import { ImagePreview, ImageUploadButton } from "./ImageInput";
 import { useToast } from "./Toast";
 
@@ -186,21 +187,28 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           <label htmlFor={`group-sort-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Sort index
           </label>
-          <input
+          <IconInput
             id={`group-sort-${groupId}`}
             type="number"
             value={sortIndex}
             onChange={(event) => setSortIndex(event.target.value)}
-            className={inputClass}
+            icon={<HashIcon className="h-4 w-4" />}
           />
         </div>
-        <Button variant="secondary" size="sm" loading={savingGroup} onClick={() => void handleSaveGroup()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={savingGroup}
+          icon={<SaveIcon className="h-4 w-4 shrink-0" />}
+          onClick={() => void handleSaveGroup()}
+        >
           Save group
         </Button>
         <Button
           variant="ghost"
           size="sm"
           className="text-danger"
+          icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
           onClick={() => {
             setDeleteGroupError(null);
             setDeleteGroupOpen(true);
@@ -254,7 +262,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 <label htmlFor={`row-sort-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                   Sort
                 </label>
-                <input
+                <IconInput
                   id={`row-sort-${row.id}`}
                   type="number"
                   value={row.sortIndex}
@@ -265,13 +273,14 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                       ),
                     )
                   }
-                  className={inputClass}
+                  icon={<HashIcon className="h-4 w-4" />}
                 />
               </div>
               <Button
                 variant="secondary"
                 size="sm"
                 loading={savingRowId === row.id}
+                icon={<SaveIcon className="h-4 w-4 shrink-0" />}
                 onClick={() => void handleSaveRow(row)}
               >
                 Save
@@ -280,6 +289,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 variant="ghost"
                 size="sm"
                 className="text-danger"
+                icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
                 onClick={() => {
                   setDeleteRowError(null);
                   setRowToDelete({ id: row.id, label: row.label || "Untitled row" });
@@ -319,16 +329,22 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           <label htmlFor={`new-row-sort-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Sort
           </label>
-          <input
+          <IconInput
             id={`new-row-sort-${groupId}`}
             type="number"
             value={newRow.sortIndex}
             placeholder={String(rows.length)}
             onChange={(event) => setNewRow({ ...newRow, sortIndex: event.target.value })}
-            className={inputClass}
+            icon={<HashIcon className="h-4 w-4" />}
           />
         </div>
-        <Button variant="secondary" size="sm" loading={addingRow} onClick={() => void handleAddRow()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={addingRow}
+          icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+          onClick={() => void handleAddRow()}
+        >
           Add row
         </Button>
       </div>
@@ -432,12 +448,12 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           <label htmlFor={`table-sort-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Sort index
           </label>
-          <input
+          <IconInput
             id={`table-sort-${tableId}`}
             type="number"
             value={sortIndex}
             onChange={(event) => setSortIndex(event.target.value)}
-            className={inputClass}
+            icon={<HashIcon className="h-4 w-4" />}
           />
         </div>
       </div>
@@ -492,6 +508,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
                   variant="ghost"
                   size="sm"
                   className="text-danger"
+                  icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
                   onClick={() => setRows((previous) => previous.filter((_, index) => index !== rowIndex))}
                 >
                   Remove row
@@ -505,6 +522,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
             <Button
               variant="secondary"
               size="sm"
+              icon={<PlusIcon className="h-4 w-4 shrink-0" />}
               onClick={() => setRows((previous) => [...previous, columns.map(() => "")])}
             >
               Add row
@@ -518,6 +536,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           variant="ghost"
           size="sm"
           className="text-danger"
+          icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
           onClick={() => {
             setDeleteError(null);
             setDeleteOpen(true);
@@ -525,7 +544,13 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
         >
           Delete table
         </Button>
-        <Button variant="secondary" size="sm" loading={saving} onClick={() => void handleSave()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={saving}
+          icon={<SaveIcon className="h-4 w-4 shrink-0" />}
+          onClick={() => void handleSave()}
+        >
           Save table
         </Button>
       </div>
@@ -574,13 +599,13 @@ function BuilderTableEditor({
           onChange={(event) => onChange({ ...table, title: event.target.value })}
           className={inputClass}
         />
-        <input
+        <IconInput
           aria-label="Table sort index"
           type="number"
           placeholder="Sort"
           value={table.sortIndex}
           onChange={(event) => onChange({ ...table, sortIndex: event.target.value })}
-          className={inputClass}
+          icon={<HashIcon className="h-4 w-4" />}
         />
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -623,6 +648,7 @@ function BuilderTableEditor({
                 variant="ghost"
                 size="sm"
                 className="text-danger"
+                icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
                 onClick={() => onChange({ ...table, rows: table.rows.filter((_, index) => index !== rowIndex) })}
               >
                 Remove row
@@ -635,6 +661,7 @@ function BuilderTableEditor({
             <Button
               variant="secondary"
               size="sm"
+              icon={<PlusIcon className="h-4 w-4 shrink-0" />}
               onClick={() => onChange({ ...table, rows: [...table.rows, columns.map(() => "")] })}
             >
               Add row
@@ -643,7 +670,13 @@ function BuilderTableEditor({
         ) : null}
       </div>
       <div className="mt-2 flex justify-end">
-        <Button variant="ghost" size="sm" className="text-danger" onClick={onRemove}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger"
+          icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
+          onClick={onRemove}
+        >
           Remove table
         </Button>
       </div>
@@ -672,13 +705,13 @@ function BuilderGroupEditor({
           onChange={(event) => onChange({ ...group, title: event.target.value })}
           className={inputClass}
         />
-        <input
+        <IconInput
           aria-label="Spec group sort index"
           type="number"
           placeholder="Sort"
           value={group.sortIndex}
           onChange={(event) => onChange({ ...group, sortIndex: event.target.value })}
-          className={inputClass}
+          icon={<HashIcon className="h-4 w-4" />}
         />
       </div>
       <div className="mt-2 flex flex-col gap-2">
@@ -713,7 +746,7 @@ function BuilderGroupEditor({
               }
               className={inputClass}
             />
-            <input
+            <IconInput
               aria-label="Row sort index"
               type="number"
               placeholder="Sort"
@@ -726,12 +759,13 @@ function BuilderGroupEditor({
                   ),
                 })
               }
-              className={inputClass}
+              icon={<HashIcon className="h-4 w-4" />}
             />
             <Button
               variant="ghost"
               size="sm"
               className="text-danger"
+              icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
               onClick={() => onChange({ ...group, rows: group.rows.filter((item) => item.key !== row.key) })}
             >
               Remove row
@@ -743,6 +777,7 @@ function BuilderGroupEditor({
         <Button
           variant="secondary"
           size="sm"
+          icon={<PlusIcon className="h-4 w-4 shrink-0" />}
           onClick={() =>
             onChange({
               ...group,
@@ -755,7 +790,13 @@ function BuilderGroupEditor({
         >
           Add row
         </Button>
-        <Button variant="ghost" size="sm" className="text-danger" onClick={onRemove}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger"
+          icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
+          onClick={onRemove}
+        >
           Remove group
         </Button>
       </div>
@@ -934,7 +975,18 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Close
           </Button>
-          <Button type="submit" form="variant-form" loading={saving}>
+          <Button
+            type="submit"
+            form="variant-form"
+            loading={saving}
+            icon={
+              isNew ? (
+                <PlusIcon className="h-4 w-4 shrink-0" />
+              ) : (
+                <SaveIcon className="h-4 w-4 shrink-0" />
+              )
+            }
+          >
             {isNew ? "Add variant" : "Save variant"}
           </Button>
         </>
@@ -950,11 +1002,11 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           />
         </FormField>
         <FormField label="Variant key" htmlFor="variant-key" required hint="URL-safe key, e.g. diamond-plated." error={fieldErrors.variantKey}>
-          <input
+          <IconInput
             id="variant-key"
             value={variantKey}
             onChange={(event) => setVariantKey(event.target.value)}
-            className={inputClass}
+            icon={<LinkIcon className="h-4 w-4" />}
           />
         </FormField>
         <FormField label="Group" htmlFor="variant-group" hint="Optional grouping label." error={fieldErrors.group}>
@@ -966,12 +1018,12 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           />
         </FormField>
         <FormField label="Sort index" htmlFor="variant-sort" error={fieldErrors.sortIndex}>
-          <input
+          <IconInput
             id="variant-sort"
             type="number"
             value={sortIndexText}
             onChange={(event) => setSortIndexText(event.target.value)}
-            className={inputClass}
+            icon={<HashIcon className="h-4 w-4" />}
           />
         </FormField>
         <FormField label="Description" htmlFor="variant-description" className="sm:col-span-2" error={fieldErrors.description}>
@@ -994,12 +1046,12 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           <div className="flex flex-wrap items-start gap-3">
             <ImagePreview url={image} className="h-20 w-28" />
             <div className="flex min-w-[200px] flex-1 flex-col gap-2">
-              <input
+              <IconInput
                 id="variant-image"
                 value={image}
                 onChange={(event) => setImage(event.target.value)}
                 placeholder="/media/products/… or /images/products/…"
-                className={inputClass}
+                icon={<ImageIcon className="h-4 w-4" />}
               />
               <div className="flex flex-wrap items-start gap-3">
                 <ImageUploadButton
@@ -1035,6 +1087,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
                 <Button
                   variant="secondary"
                   size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
                   onClick={() =>
                     setBuildGroups((previous) => [
                       ...previous,
@@ -1069,6 +1122,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
                 <Button
                   variant="secondary"
                   size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
                   onClick={() =>
                     setBuildTables((previous) => [
                       ...previous,
@@ -1112,7 +1166,12 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           <section>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-ink">Spec groups</h3>
-              <Button variant="secondary" size="sm" onClick={() => setAddingGroup((open) => !open)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={addingGroup ? undefined : <PlusIcon className="h-4 w-4 shrink-0" />}
+                onClick={() => setAddingGroup((open) => !open)}
+              >
                 {addingGroup ? "Cancel" : "Add spec group"}
               </Button>
             </div>
@@ -1133,15 +1192,21 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
                   <label htmlFor="new-group-sort" className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                     Sort index
                   </label>
-                  <input
+                  <IconInput
                     id="new-group-sort"
                     type="number"
                     value={newGroup.sortIndex}
                     onChange={(event) => setNewGroup({ ...newGroup, sortIndex: event.target.value })}
-                    className={inputClass}
+                    icon={<HashIcon className="h-4 w-4" />}
                   />
                 </div>
-                <Button variant="primary" size="sm" loading={creatingGroup} onClick={() => void handleCreateGroup()}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={creatingGroup}
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => void handleCreateGroup()}
+                >
                   Create group
                 </Button>
               </div>
@@ -1164,7 +1229,12 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           <section>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-ink">Spec tables</h3>
-              <Button variant="secondary" size="sm" onClick={() => setAddingTable((open) => !open)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={addingTable ? undefined : <PlusIcon className="h-4 w-4 shrink-0" />}
+                onClick={() => setAddingTable((open) => !open)}
+              >
                 {addingTable ? "Cancel" : "Add spec table"}
               </Button>
             </div>
@@ -1178,13 +1248,13 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
                     onChange={(event) => setNewTable({ ...newTable, title: event.target.value })}
                     className={inputClass}
                   />
-                  <input
+                  <IconInput
                     aria-label="New table sort index"
                     type="number"
                     placeholder="Sort"
                     value={newTable.sortIndex}
                     onChange={(event) => setNewTable({ ...newTable, sortIndex: event.target.value })}
-                    className={inputClass}
+                    icon={<HashIcon className="h-4 w-4" />}
                   />
                 </div>
                 <input
@@ -1203,7 +1273,13 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted">Create the table, then add rows and edit cells.</p>
-                  <Button variant="primary" size="sm" loading={creatingTable} onClick={() => void handleCreateTable()}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={creatingTable}
+                    icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                    onClick={() => void handleCreateTable()}
+                  >
                     Create table
                   </Button>
                 </div>

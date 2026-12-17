@@ -8,7 +8,8 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
-import { CheckboxField, FormField, inputClass, textareaClass } from "../components/FormField";
+import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
+import { HashIcon, ImageIcon, LinkIcon, PlusIcon, SaveIcon, SearchIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
@@ -101,6 +102,7 @@ export function IndustriesPage() {
           variant="ghost"
           size="sm"
           className="text-danger"
+          icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
           onClick={() => {
             setDeleteError(null);
             setDeleteTarget(industry);
@@ -117,7 +119,11 @@ export function IndustriesPage() {
       <PageHeader
         title="Industries"
         subtitle="Industries shown on the public site and linked to products."
-        actions={<Button onClick={() => setDrawer({ mode: "create" })}>New industry</Button>}
+        actions={
+          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
+            New industry
+          </Button>
+        }
       />
 
       {query.isLoading ? (
@@ -142,7 +148,15 @@ export function IndustriesPage() {
             <EmptyState
               title="No industries yet"
               message="Create an industry and link the products that belong to it."
-              action={<Button size="sm" onClick={() => setDrawer({ mode: "create" })}>New industry</Button>}
+              action={
+                <Button
+                  size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => setDrawer({ mode: "create" })}
+                >
+                  New industry
+                </Button>
+              }
             />
           }
         />
@@ -276,7 +290,18 @@ function IndustryDrawer({
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" form="industry-form" loading={saving}>
+          <Button
+            type="submit"
+            form="industry-form"
+            loading={saving}
+            icon={
+              industry ? (
+                <SaveIcon className="h-4 w-4 shrink-0" />
+              ) : (
+                <PlusIcon className="h-4 w-4 shrink-0" />
+              )
+            }
+          >
             {industry ? "Save industry" : "Create industry"}
           </Button>
         </>
@@ -292,7 +317,12 @@ function IndustryDrawer({
           <input id="industry-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
         </FormField>
         <FormField label="Slug" htmlFor="industry-slug" required error={fieldErrors.slug}>
-          <input id="industry-slug" value={slug} onChange={(event) => setSlug(event.target.value)} className={inputClass} />
+          <IconInput
+            id="industry-slug"
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            icon={<LinkIcon className="h-4 w-4" />}
+          />
         </FormField>
         <FormField label="Description" htmlFor="industry-description" required error={fieldErrors.description}>
           <textarea
@@ -306,12 +336,12 @@ function IndustryDrawer({
           <div className="flex flex-wrap items-start gap-3">
             <ImagePreview url={image} alt={name} className="h-20 w-28" />
             <div className="flex min-w-[200px] flex-1 flex-col gap-2">
-              <input
+              <IconInput
                 id="industry-image"
                 value={image}
                 onChange={(event) => setImage(event.target.value)}
                 placeholder="/media/products/… or /images/…"
-                className={inputClass}
+                icon={<ImageIcon className="h-4 w-4" />}
               />
               <div className="flex flex-wrap items-start gap-3">
                 <ImageUploadButton
@@ -326,12 +356,12 @@ function IndustryDrawer({
           </div>
         </FormField>
         <FormField label="Sort index" htmlFor="industry-sort" error={fieldErrors.sortIndex}>
-          <input
+          <IconInput
             id="industry-sort"
             type="number"
             value={sortIndexText}
             onChange={(event) => setSortIndexText(event.target.value)}
-            className={inputClass}
+            icon={<HashIcon className="h-4 w-4" />}
           />
         </FormField>
 
@@ -348,13 +378,14 @@ function IndustryDrawer({
           <label htmlFor="industry-product-filter" className="sr-only">
             Filter products
           </label>
-          <input
+          <IconInput
             id="industry-product-filter"
             type="search"
             placeholder="Filter products by name or slug"
             value={productFilter}
             onChange={(event) => setProductFilter(event.target.value)}
-            className={`${inputClass} mb-2`}
+            icon={<SearchIcon className="h-4 w-4" />}
+            containerClassName="mb-2"
           />
           {productsLoading ? (
             <p className="text-xs text-muted">Loading products…</p>

@@ -10,7 +10,8 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
-import { CheckboxField, FormField, inputClass, selectClass } from "../components/FormField";
+import { CheckboxField, FormField, IconInput, inputClass, selectClass } from "../components/FormField";
+import { BanIcon, CheckIcon, KeyIcon, MailIcon, PhoneIcon, PlusIcon, SaveIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -159,6 +160,7 @@ export function UsersPage() {
             <Button
               variant="secondary"
               size="sm"
+              icon={<KeyIcon className="h-3.5 w-3.5 shrink-0" />}
               onClick={() => {
                 setResetError(null);
                 setResetTarget(user);
@@ -171,6 +173,7 @@ export function UsersPage() {
                 variant="ghost"
                 size="sm"
                 className="text-danger"
+                icon={<BanIcon className="h-3.5 w-3.5 shrink-0" />}
                 disabled={isSelf}
                 disabledReason={isSelf ? "You cannot deactivate your own account" : undefined}
                 onClick={() => {
@@ -184,6 +187,7 @@ export function UsersPage() {
               <Button
                 variant="secondary"
                 size="sm"
+                icon={<CheckIcon className="h-3.5 w-3.5 shrink-0" />}
                 onClick={() => {
                   setToggleError(null);
                   setToggleTarget({ user, nextActive: true });
@@ -203,7 +207,11 @@ export function UsersPage() {
       <PageHeader
         title="Users"
         subtitle="Staff accounts, roles and permission flags. The API is the guard for every action."
-        actions={<Button onClick={() => setDrawer({ mode: "create" })}>New user</Button>}
+        actions={
+          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
+            New user
+          </Button>
+        }
       />
 
       {tempPassword ? (
@@ -261,7 +269,15 @@ export function UsersPage() {
             <EmptyState
               title="No users yet"
               message="Create a user account to give a staff member portal access."
-              action={<Button size="sm" onClick={() => setDrawer({ mode: "create" })}>New user</Button>}
+              action={
+                <Button
+                  size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => setDrawer({ mode: "create" })}
+                >
+                  New user
+                </Button>
+              }
             />
           }
         />
@@ -293,6 +309,7 @@ export function UsersPage() {
         message={`A new temporary password will be generated and shown once. ${resetTarget?.name ?? "This user"}'s current password stops working and all of their signed-in sessions are revoked.`}
         confirmLabel="Reset password"
         tone="primary"
+        confirmIcon={<KeyIcon className="h-4 w-4 shrink-0" />}
         loading={resetting}
         error={resetError}
         onCancel={() => {
@@ -319,6 +336,13 @@ export function UsersPage() {
             : ""
         }
         confirmLabel={toggleTarget?.nextActive ? "Reactivate" : "Deactivate"}
+        confirmIcon={
+          toggleTarget?.nextActive ? (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <BanIcon className="h-4 w-4 shrink-0" />
+          )
+        }
         loading={toggling}
         error={toggleError}
         onCancel={() => {
@@ -429,7 +453,12 @@ function UserDrawer({
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" form="user-form" loading={saving}>
+          <Button
+            type="submit"
+            form="user-form"
+            loading={saving}
+            icon={user ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
+          >
             {user ? "Save user" : "Create user"}
           </Button>
         </>
@@ -455,21 +484,21 @@ function UserDrawer({
             </select>
           </FormField>
           <FormField label="Email" htmlFor="user-email" hint="Required for portal sign-in." error={fieldErrors.email}>
-            <input
+            <IconInput
               id="user-email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className={inputClass}
+              icon={<MailIcon className="h-4 w-4" />}
             />
           </FormField>
           <FormField label="Phone" htmlFor="user-phone" hint="Required for Android app sign-in." error={fieldErrors.phone}>
-            <input
+            <IconInput
               id="user-phone"
               type="tel"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              className={inputClass}
+              icon={<PhoneIcon className="h-4 w-4" />}
             />
           </FormField>
         </div>

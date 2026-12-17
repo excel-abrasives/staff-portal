@@ -10,7 +10,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
   sm: "h-8 px-2.5 text-xs",
-  md: "h-9 px-3.5 text-sm",
+  md: "h-10 px-3.5 text-sm",
 };
 
 /** Shared button styling for buttons and link-styled-as-button elements. */

@@ -4,7 +4,8 @@ import { apiErrorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { firstAllowedPath } from "../lib/permissions";
 import { Button } from "../components/Button";
-import { FormField, inputClass } from "../components/FormField";
+import { FormField, IconInput, PasswordInput } from "../components/FormField";
+import { MailIcon } from "../components/Icons";
 import { LoadingSkeleton } from "../components/States";
 
 function safeNextPath(raw: string | null): string | null {
@@ -87,22 +88,20 @@ export function LoginPage() {
           <p className="mt-1.5 text-sm text-muted">Use your staff account to manage the website.</p>
           <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
             <FormField label="Email" htmlFor="login-email" required>
-              <input
+              <IconInput
                 id="login-email"
                 type="email"
                 autoComplete="username"
-                className={inputClass}
+                icon={<MailIcon className="h-4 w-4" />}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 disabled={submitting}
               />
             </FormField>
             <FormField label="Password" htmlFor="login-password" required>
-              <input
+              <PasswordInput
                 id="login-password"
-                type="password"
                 autoComplete="current-password"
-                className={inputClass}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={submitting}

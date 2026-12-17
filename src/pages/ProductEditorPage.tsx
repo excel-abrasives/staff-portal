@@ -15,7 +15,8 @@ import type {
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { FormField, CheckboxField, inputClass, selectClass, textareaClass } from "../components/FormField";
+import { FormField, CheckboxField, IconInput, inputClass, selectClass, textareaClass } from "../components/FormField";
+import { HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorState, QueryErrorState, LoadingSkeleton } from "../components/States";
@@ -336,6 +337,7 @@ function ProductEditor({
               <Button
                 variant="secondary"
                 className="border-danger/30 text-danger"
+                icon={<TrashIcon className="h-4 w-4 shrink-0" />}
                 onClick={() => {
                   setDeleteError(null);
                   setDeleteOpen(true);
@@ -348,6 +350,7 @@ function ProductEditor({
               type="submit"
               form="product-form"
               loading={saving}
+              icon={<SaveIcon className="h-4 w-4 shrink-0" />}
               disabled={noCategories}
               disabledReason={noCategories ? "Create a category before saving a product" : undefined}
             >
@@ -386,12 +389,12 @@ function ProductEditor({
               />
             </FormField>
             <FormField label="Slug" htmlFor="product-slug" required error={fieldErrors.slug}>
-              <input
+              <IconInput
                 id="product-slug"
                 value={slug}
                 onChange={(event) => setSlug(event.target.value)}
                 placeholder="single-pass-honing-tools"
-                className={inputClass}
+                icon={<LinkIcon className="h-4 w-4" />}
               />
               {slugChanged && product ? (
                 <p className="mt-1 text-xs font-medium text-warning">
@@ -417,12 +420,12 @@ function ProductEditor({
               </select>
             </FormField>
             <FormField label="Sort index" htmlFor="product-sort" error={fieldErrors.sortIndex}>
-              <input
+              <IconInput
                 id="product-sort"
                 type="number"
                 value={sortIndexText}
                 onChange={(event) => setSortIndexText(event.target.value)}
-                className={inputClass}
+                icon={<HashIcon className="h-4 w-4" />}
               />
             </FormField>
             <FormField label="Tagline" htmlFor="product-tagline" required className="sm:col-span-2" error={fieldErrors.tagline}>
@@ -501,6 +504,7 @@ function ProductEditor({
                 <Button
                   variant="secondary"
                   size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
                   onClick={() => setFacts((previous) => [...previous, { label: "", value: "" }])}
                 >
                   Add fact
@@ -555,6 +559,7 @@ function ProductEditor({
                         variant="ghost"
                         size="sm"
                         className="text-danger"
+                        icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
                         onClick={() => setFacts((previous) => previous.filter((_, itemIndex) => itemIndex !== index))}
                       >
                         Remove
@@ -582,12 +587,12 @@ function ProductEditor({
               <div className="flex flex-wrap items-start gap-3">
                 <ImagePreview url={image} alt={name} className="h-24 w-36" />
                 <div className="flex min-w-[220px] flex-1 flex-col gap-2">
-                  <input
+                  <IconInput
                     id="product-image"
                     value={image}
                     onChange={(event) => setImage(event.target.value)}
                     placeholder="/images/products/… or /media/products/…"
-                    className={inputClass}
+                    icon={<ImageIcon className="h-4 w-4" />}
                   />
                   <div className="flex flex-wrap items-start gap-3">
                     <ImageUploadButton
@@ -628,6 +633,7 @@ function ProductEditor({
               <Button
                 variant="secondary"
                 size="sm"
+                icon={<PlusIcon className="h-4 w-4 shrink-0" />}
                 onClick={() =>
                   setImages((previous) => [...previous, { url: "", alt: "", sortIndex: String(previous.length) }])
                 }
@@ -651,7 +657,7 @@ function ProductEditor({
                       <label htmlFor={`gallery-url-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                         Image URL
                       </label>
-                      <input
+                      <IconInput
                         id={`gallery-url-${index}`}
                         value={item.url}
                         onChange={(event) =>
@@ -661,7 +667,7 @@ function ProductEditor({
                             ),
                           )
                         }
-                        className={inputClass}
+                        icon={<ImageIcon className="h-4 w-4" />}
                       />
                       <div className="mt-1.5">
                         <ImageUploadButton
@@ -697,7 +703,7 @@ function ProductEditor({
                       <label htmlFor={`gallery-sort-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                         Sort
                       </label>
-                      <input
+                      <IconInput
                         id={`gallery-sort-${index}`}
                         type="number"
                         value={item.sortIndex}
@@ -708,7 +714,7 @@ function ProductEditor({
                             ),
                           )
                         }
-                        className={inputClass}
+                        icon={<HashIcon className="h-4 w-4" />}
                       />
                     </div>
                     <div className="pt-5">
@@ -716,6 +722,7 @@ function ProductEditor({
                         variant="ghost"
                         size="sm"
                         className="text-danger"
+                        icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
                         onClick={() => setImages((previous) => previous.filter((_, entryIndex) => entryIndex !== index))}
                       >
                         Remove
@@ -783,7 +790,12 @@ function ProductEditor({
             <p className="text-xs text-muted">Each variant can carry its own features, image, spec groups and spec tables.</p>
           </div>
           {product ? (
-            <Button variant="secondary" size="sm" onClick={() => setVariantDrawer({ mode: "new" })}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+              onClick={() => setVariantDrawer({ mode: "new" })}
+            >
               Add variant
             </Button>
           ) : null}
@@ -828,6 +840,7 @@ function ProductEditor({
                     variant="ghost"
                     size="sm"
                     className="text-danger"
+                    icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
                     onClick={() => {
                       setVariantDeleteError(null);
                       setVariantToDelete(variant);

@@ -1,16 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import type { Session } from "../lib/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Button } from "../components/Button";
-import { AlertIcon, CloseIcon, LogoutIcon, MenuIcon } from "../components/Icons";
+import {
+  AlertIcon,
+  BoxIcon,
+  CloseIcon,
+  FactoryIcon,
+  FileTextIcon,
+  InboxIcon,
+  LayersIcon,
+  LogoutIcon,
+  MenuIcon,
+  RedirectIcon,
+  SlidersIcon,
+  UsersIcon,
+} from "../components/Icons";
 import { PageHeaderHostContext } from "./headerHost";
 
 interface NavItem {
   to: string;
   label: string;
   permission: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
 }
 
@@ -18,19 +32,19 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Website",
     items: [
-      { to: "/products", label: "Products", permission: "products.manage" },
-      { to: "/categories", label: "Categories", permission: "products.manage" },
-      { to: "/industries", label: "Industries", permission: "products.manage" },
-      { to: "/enquiries", label: "Enquiries", permission: "enquiries.manage" },
-      { to: "/pages", label: "Pages", permission: "products.manage" },
-      { to: "/redirects", label: "Redirects", permission: "products.manage" },
+      { to: "/products", label: "Products", permission: "products.manage", icon: BoxIcon },
+      { to: "/categories", label: "Categories", permission: "products.manage", icon: LayersIcon },
+      { to: "/industries", label: "Industries", permission: "products.manage", icon: FactoryIcon },
+      { to: "/enquiries", label: "Enquiries", permission: "enquiries.manage", icon: InboxIcon },
+      { to: "/pages", label: "Pages", permission: "products.manage", icon: FileTextIcon },
+      { to: "/redirects", label: "Redirects", permission: "products.manage", icon: RedirectIcon },
     ],
   },
   {
     label: "Admin",
     items: [
-      { to: "/users", label: "Users", permission: "users.manage" },
-      { to: "/settings", label: "Settings", permission: "settings.manage" },
+      { to: "/users", label: "Users", permission: "users.manage", icon: UsersIcon },
+      { to: "/settings", label: "Settings", permission: "settings.manage", icon: SlidersIcon },
     ],
   },
 ];
@@ -91,7 +105,10 @@ function SidebarNav({
                   >
                     {({ isActive }) => (
                       <>
-                        <span>{item.label}</span>
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <item.icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
                         {isActive ? <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 bg-signal" /> : null}
                       </>
                     )}
@@ -291,7 +308,7 @@ export function AppShell() {
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-60">
         <header className="theme-dark sticky top-0 z-20 border-b border-line bg-topbar">
-          <div className="mx-auto flex min-h-14 w-full max-w-[1440px] items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="mx-auto flex min-h-20 w-full max-w-[1440px] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8 lg:py-4">
             <button
               type="button"
               onClick={() => setNavOpen(true)}
@@ -302,7 +319,7 @@ export function AppShell() {
             </button>
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {!headerPresent ? (
-                <span className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em] text-chalk">
+                <span className="min-w-0 truncate text-lg leading-tight font-bold tracking-[-0.02em] text-chalk sm:text-[22px]">
                   {fallbackTitle}
                 </span>
               ) : null}

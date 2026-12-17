@@ -7,7 +7,8 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
-import { FormField, inputClass, selectClass } from "../components/FormField";
+import { FormField, IconInput, inputClass, selectClass } from "../components/FormField";
+import { LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -78,6 +79,7 @@ export function RedirectsPage() {
           variant="ghost"
           size="sm"
           className="text-danger"
+          icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
           onClick={() => {
             setDeleteError(null);
             setDeleteTarget(redirect);
@@ -94,7 +96,11 @@ export function RedirectsPage() {
       <PageHeader
         title="Redirects"
         subtitle="URL redirects checked by the public site when a page would otherwise be missing. Product, page and category slug changes add redirects automatically."
-        actions={<Button onClick={() => setDrawer({ mode: "create" })}>New redirect</Button>}
+        actions={
+          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
+            New redirect
+          </Button>
+        }
       />
 
       {query.isLoading ? (
@@ -119,7 +125,15 @@ export function RedirectsPage() {
             <EmptyState
               title="No redirects yet"
               message="Create a redirect when an old URL should send visitors to a new page."
-              action={<Button size="sm" onClick={() => setDrawer({ mode: "create" })}>New redirect</Button>}
+              action={
+                <Button
+                  size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => setDrawer({ mode: "create" })}
+                >
+                  New redirect
+                </Button>
+              }
             />
           }
         />
@@ -229,7 +243,12 @@ function RedirectDrawer({
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" form="redirect-form" loading={saving}>
+          <Button
+            type="submit"
+            form="redirect-form"
+            loading={saving}
+            icon={redirect ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
+          >
             {redirect ? "Save redirect" : "Create redirect"}
           </Button>
         </>
@@ -242,21 +261,21 @@ function RedirectDrawer({
           </p>
         ) : null}
         <FormField label="From path" htmlFor="redirect-from" required hint="Must start with /, e.g. /old-page." error={fieldErrors.fromPath}>
-          <input
+          <IconInput
             id="redirect-from"
             value={fromPath}
             onChange={(event) => setFromPath(event.target.value)}
             placeholder="/old-page"
-            className={inputClass}
+            icon={<LinkIcon className="h-4 w-4" />}
           />
         </FormField>
         <FormField label="To path" htmlFor="redirect-to" required hint="e.g. /new-page or https://…" error={fieldErrors.toPath}>
-          <input
+          <IconInput
             id="redirect-to"
             value={toPath}
             onChange={(event) => setToPath(event.target.value)}
             placeholder="/new-page"
-            className={inputClass}
+            icon={<LinkIcon className="h-4 w-4" />}
           />
         </FormField>
         <FormField label="Status code" htmlFor="redirect-status" required error={fieldErrors.statusCode}>

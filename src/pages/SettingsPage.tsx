@@ -1,9 +1,21 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiFieldErrors, apiGet, apiPatch } from "../lib/api";
 import type { SettingsData } from "../lib/types";
 import { Button } from "../components/Button";
-import { FormField, inputClass, textareaClass } from "../components/FormField";
+import { FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
+import {
+  GlobeIcon,
+  HashIcon,
+  LinkIcon,
+  MailIcon,
+  MinusIcon,
+  PercentIcon,
+  PhoneIcon,
+  PlusIcon,
+  SaveIcon,
+  TagIcon,
+} from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -210,21 +222,35 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     path: string,
     value: string,
     onChange: (value: string) => void,
-    options?: { type?: string; hint?: string; required?: boolean; min?: number; max?: number; step?: string },
-  ) => (
-    <FormField label={label} htmlFor={id} hint={options?.hint} required={options?.required} error={fieldErrors[path]}>
-      <input
-        id={id}
-        type={options?.type ?? "text"}
-        value={value}
-        min={options?.min}
-        max={options?.max}
-        step={options?.step}
-        onChange={(event) => onChange(event.target.value)}
-        className={inputClass}
-      />
-    </FormField>
-  );
+    options?: {
+      type?: string;
+      hint?: string;
+      required?: boolean;
+      min?: number;
+      max?: number;
+      step?: string;
+      icon?: ReactNode;
+    },
+  ) => {
+    const common = {
+      id,
+      type: options?.type ?? "text",
+      value,
+      min: options?.min,
+      max: options?.max,
+      step: options?.step,
+      onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
+    };
+    return (
+      <FormField label={label} htmlFor={id} hint={options?.hint} required={options?.required} error={fieldErrors[path]}>
+        {options?.icon ? (
+          <IconInput {...common} icon={options.icon} />
+        ) : (
+          <input {...common} className={inputClass} />
+        )}
+      </FormField>
+    );
+  };
 
   return (
     <div>
@@ -232,7 +258,12 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
         title="Settings"
         subtitle={SETTINGS_SUBTITLE}
         actions={
-          <Button type="submit" form="settings-form" loading={saving}>
+          <Button
+            type="submit"
+            form="settings-form"
+            loading={saving}
+            icon={<SaveIcon className="h-4 w-4 shrink-0" />}
+          >
             Save settings
           </Button>
         }
@@ -258,23 +289,35 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             />
           </FormField>
           {input("settings-company-address", "Address", "company.address", form.company.address, (v) => setCompany("address", v))}
-          {input("settings-company-phone", "Phone", "company.phone", form.company.phone, (v) => setCompany("phone", v))}
-          {input("settings-company-email", "Email", "company.email", form.company.email, (v) => setCompany("email", v))}
-          {input("settings-company-gstin", "GSTIN", "company.gstin", form.company.gstin, (v) => setCompany("gstin", v))}
-          {input("settings-company-website", "Website", "company.website", form.company.website, (v) => setCompany("website", v))}
+          {input("settings-company-phone", "Phone", "company.phone", form.company.phone, (v) => setCompany("phone", v), {
+            icon: <PhoneIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-email", "Email", "company.email", form.company.email, (v) => setCompany("email", v), {
+            icon: <MailIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-gstin", "GSTIN", "company.gstin", form.company.gstin, (v) => setCompany("gstin", v), {
+            icon: <TagIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-website", "Website", "company.website", form.company.website, (v) => setCompany("website", v), {
+            icon: <GlobeIcon className="h-4 w-4" />,
+          })}
         </Section>
 
         <Section title="Contact">
-          {input("settings-contact-phone", "Phone", "contact.phone", form.contact.phone, (v) => setContact("phone", v))}
+          {input("settings-contact-phone", "Phone", "contact.phone", form.contact.phone, (v) => setContact("phone", v), {
+            icon: <PhoneIcon className="h-4 w-4" />,
+          })}
           {input(
             "settings-contact-whatsapp",
             "WhatsApp URL",
             "contact.whatsapp",
             form.contact.whatsapp,
             (v) => setContact("whatsapp", v),
-            { hint: "Full URL, e.g. https://wa.me/919990345695" },
+            { hint: "Full URL, e.g. https://wa.me/919990345695", icon: <GlobeIcon className="h-4 w-4" /> },
           )}
-          {input("settings-contact-email", "Email", "contact.email", form.contact.email, (v) => setContact("email", v))}
+          {input("settings-contact-email", "Email", "contact.email", form.contact.email, (v) => setContact("email", v), {
+            icon: <MailIcon className="h-4 w-4" />,
+          })}
           {input("settings-contact-hours", "Hours", "contact.hours", form.contact.hours, (v) => setContact("hours", v))}
           {input("settings-contact-line1", "Address line 1", "contact.addressLine1", form.contact.addressLine1, (v) => setContact("addressLine1", v))}
           {input("settings-contact-line2", "Address line 2", "contact.addressLine2", form.contact.addressLine2, (v) => setContact("addressLine2", v))}
@@ -283,10 +326,18 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
         </Section>
 
         <Section title="Socials" description="Optional profile URLs. Leave blank to omit a network.">
-          {input("settings-social-instagram", "Instagram", "socials.instagram", form.socials.instagram, (v) => setSocial("instagram", v))}
-          {input("settings-social-linkedin", "LinkedIn", "socials.linkedin", form.socials.linkedin, (v) => setSocial("linkedin", v))}
-          {input("settings-social-youtube", "YouTube", "socials.youtube", form.socials.youtube, (v) => setSocial("youtube", v))}
-          {input("settings-social-facebook", "Facebook", "socials.facebook", form.socials.facebook, (v) => setSocial("facebook", v))}
+          {input("settings-social-instagram", "Instagram", "socials.instagram", form.socials.instagram, (v) => setSocial("instagram", v), {
+            icon: <LinkIcon className="h-4 w-4" />,
+          })}
+          {input("settings-social-linkedin", "LinkedIn", "socials.linkedin", form.socials.linkedin, (v) => setSocial("linkedin", v), {
+            icon: <LinkIcon className="h-4 w-4" />,
+          })}
+          {input("settings-social-youtube", "YouTube", "socials.youtube", form.socials.youtube, (v) => setSocial("youtube", v), {
+            icon: <LinkIcon className="h-4 w-4" />,
+          })}
+          {input("settings-social-facebook", "Facebook", "socials.facebook", form.socials.facebook, (v) => setSocial("facebook", v), {
+            icon: <LinkIcon className="h-4 w-4" />,
+          })}
         </Section>
 
         <Section title="Analytics">
@@ -308,7 +359,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
               <div key={index} className="flex flex-wrap items-end gap-2">
                 <div className="min-w-[220px] flex-1">
                   <FormField label={`Recipient ${index + 1}`} htmlFor={`settings-recipient-${index}`}>
-                    <input
+                    <IconInput
                       id={`settings-recipient-${index}`}
                       type="email"
                       value={recipient}
@@ -320,7 +371,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
                           ),
                         }))
                       }
-                      className={inputClass}
+                      icon={<MailIcon className="h-4 w-4" />}
                     />
                   </FormField>
                 </div>
@@ -328,6 +379,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
                   variant="ghost"
                   size="sm"
                   className="text-danger"
+                  icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
                   disabled={form.enquiryRecipients.length <= 1}
                   disabledReason={
                     form.enquiryRecipients.length <= 1 ? "At least one recipient is required" : undefined
@@ -352,6 +404,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
               <Button
                 variant="secondary"
                 size="sm"
+                icon={<PlusIcon className="h-4 w-4 shrink-0" />}
                 onClick={() =>
                   setForm((previous) => ({
                     ...previous,
@@ -393,7 +446,14 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             "piNumbering.fyStartMonth",
             form.piNumbering.fyStartMonth,
             (v) => setPiNumbering("fyStartMonth", v),
-            { type: "number", min: 1, max: 12, required: true, hint: "1–12 (April = 4)." },
+            {
+              type: "number",
+              min: 1,
+              max: 12,
+              required: true,
+              hint: "1–12 (April = 4).",
+              icon: <HashIcon className="h-4 w-4" />,
+            },
           )}
           {input(
             "settings-pi-padding",
@@ -401,7 +461,14 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             "piNumbering.seqPadding",
             form.piNumbering.seqPadding,
             (v) => setPiNumbering("seqPadding", v),
-            { type: "number", min: 1, max: 6, required: true, hint: "1–6 digits." },
+            {
+              type: "number",
+              min: 1,
+              max: 6,
+              required: true,
+              hint: "1–6 digits.",
+              icon: <HashIcon className="h-4 w-4" />,
+            },
           )}
         </Section>
 
@@ -412,15 +479,20 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             "taxDefaults.defaultGstPct",
             form.taxDefaults.defaultGstPct,
             (v) => setTaxDefaults("defaultGstPct", v),
-            { type: "number", min: 0, max: 100, step: "0.01" },
+            { type: "number", min: 0, max: 100, step: "0.01", icon: <PercentIcon className="h-4 w-4" /> },
           )}
           {input("settings-tax-state", "State code", "taxDefaults.stateCode", form.taxDefaults.stateCode, (v) => setTaxDefaults("stateCode", v), {
             hint: "e.g. 06 for Haryana.",
+            icon: <HashIcon className="h-4 w-4" />,
           })}
         </Section>
 
         <div className="flex justify-end">
-          <Button type="submit" loading={saving}>
+          <Button
+            type="submit"
+            loading={saving}
+            icon={<SaveIcon className="h-4 w-4 shrink-0" />}
+          >
             Save settings
           </Button>
         </div>

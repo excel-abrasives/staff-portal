@@ -8,7 +8,8 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
-import { CheckboxField, FormField, inputClass, textareaClass } from "../components/FormField";
+import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
+import { LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -81,6 +82,7 @@ export function PagesPage() {
           variant="ghost"
           size="sm"
           className="text-danger"
+          icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
           onClick={() => {
             setDeleteError(null);
             setDeleteTarget(page);
@@ -97,7 +99,11 @@ export function PagesPage() {
       <PageHeader
         title="Pages"
         subtitle="Static content pages for the public website."
-        actions={<Button onClick={() => setDrawer({ mode: "create" })}>New page</Button>}
+        actions={
+          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
+            New page
+          </Button>
+        }
       />
 
       {query.isLoading ? (
@@ -122,7 +128,15 @@ export function PagesPage() {
             <EmptyState
               title="No pages yet"
               message="Create a page such as About or Terms and publish it to the website."
-              action={<Button size="sm" onClick={() => setDrawer({ mode: "create" })}>New page</Button>}
+              action={
+                <Button
+                  size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => setDrawer({ mode: "create" })}
+                >
+                  New page
+                </Button>
+              }
             />
           }
         />
@@ -232,7 +246,12 @@ function PageDrawer({
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" form="page-form" loading={saving}>
+          <Button
+            type="submit"
+            form="page-form"
+            loading={saving}
+            icon={page ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
+          >
             {page ? "Save page" : "Create page"}
           </Button>
         </>
@@ -249,7 +268,12 @@ function PageDrawer({
             <input id="page-title" value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} />
           </FormField>
           <FormField label="Slug" htmlFor="page-slug" required error={fieldErrors.slug}>
-            <input id="page-slug" value={slug} onChange={(event) => setSlug(event.target.value)} className={inputClass} />
+            <IconInput
+              id="page-slug"
+              value={slug}
+              onChange={(event) => setSlug(event.target.value)}
+              icon={<LinkIcon className="h-4 w-4" />}
+            />
             {slugChanged && page ? (
               <p className="mt-1 text-xs font-medium text-warning">
                 Changing the slug creates a 301 redirect from /pages/{page.slug} to /pages/{slug.trim() || "…"}.

@@ -7,7 +7,8 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
-import { FormField, inputClass, textareaClass } from "../components/FormField";
+import { FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
+import { HashIcon, LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -86,6 +87,7 @@ export function CategoriesPage() {
           variant="ghost"
           size="sm"
           className="text-danger"
+          icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
           onClick={() => {
             setDeleteError(null);
             setDeleteTarget(category);
@@ -103,7 +105,9 @@ export function CategoriesPage() {
         title="Categories"
         subtitle="Product categories shown on the public catalogue."
         actions={
-          <Button onClick={() => setDrawer({ mode: "create" })}>New category</Button>
+          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
+            New category
+          </Button>
         }
       />
 
@@ -129,7 +133,15 @@ export function CategoriesPage() {
             <EmptyState
               title="No categories yet"
               message="Create a category before adding products."
-              action={<Button size="sm" onClick={() => setDrawer({ mode: "create" })}>New category</Button>}
+              action={
+                <Button
+                  size="sm"
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => setDrawer({ mode: "create" })}
+                >
+                  New category
+                </Button>
+              }
             />
           }
         />
@@ -236,7 +248,18 @@ function CategoryDrawer({
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" form="category-form" loading={saving}>
+          <Button
+            type="submit"
+            form="category-form"
+            loading={saving}
+            icon={
+              category ? (
+                <SaveIcon className="h-4 w-4 shrink-0" />
+              ) : (
+                <PlusIcon className="h-4 w-4 shrink-0" />
+              )
+            }
+          >
             {category ? "Save category" : "Create category"}
           </Button>
         </>
@@ -252,7 +275,12 @@ function CategoryDrawer({
           <input id="category-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
         </FormField>
         <FormField label="Slug" htmlFor="category-slug" required error={fieldErrors.slug}>
-          <input id="category-slug" value={slug} onChange={(event) => setSlug(event.target.value)} className={inputClass} />
+          <IconInput
+            id="category-slug"
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            icon={<LinkIcon className="h-4 w-4" />}
+          />
           {slugChanged && category ? (
             <p className="mt-1 text-xs font-medium text-warning">
               Changing the slug creates a 301 redirect from /products?category={category.slug} to /products?category=
@@ -267,12 +295,12 @@ function CategoryDrawer({
           <textarea id="category-blurb" value={blurb} onChange={(event) => setBlurb(event.target.value)} className={textareaClass} />
         </FormField>
         <FormField label="Sort index" htmlFor="category-sort" error={fieldErrors.sortIndex}>
-          <input
+          <IconInput
             id="category-sort"
             type="number"
             value={sortIndexText}
             onChange={(event) => setSortIndexText(event.target.value)}
-            className={inputClass}
+            icon={<HashIcon className="h-4 w-4" />}
           />
         </FormField>
       </form>

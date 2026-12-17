@@ -10,7 +10,8 @@ import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { DataTable, type Column } from "../components/DataTable";
 import { ImagePreview } from "../components/ImageInput";
-import { inputClass, selectClass } from "../components/FormField";
+import { IconInput, selectClass } from "../components/FormField";
+import { PlusIcon, SearchIcon } from "../components/Icons";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/Toast";
@@ -173,7 +174,8 @@ export function ProductsPage() {
         subtitle="Products shown on the public website. Hiding a product removes it from the public site but keeps it available to sales."
         actions={
           <Link to="/products/new" className={buttonClass("primary", "md")}>
-            New product
+            <PlusIcon className="h-4 w-4 shrink-0" />
+            <span>New product</span>
           </Link>
         }
       />
@@ -183,13 +185,13 @@ export function ProductsPage() {
           <label htmlFor="products-search" className={filterLabelClass}>
             Search
           </label>
-          <input
+          <IconInput
             id="products-search"
             type="search"
             placeholder="Name, tagline or slug"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className={inputClass}
+            icon={<SearchIcon className="h-4 w-4" />}
           />
         </div>
         <div className="flex min-w-[160px] flex-col gap-1">
@@ -279,7 +281,8 @@ export function ProductsPage() {
                   message="Create your first product to publish it on the public website."
                   action={
                     <Link to="/products/new" className={buttonClass("primary", "sm")}>
-                      New product
+                      <PlusIcon className="h-4 w-4 shrink-0" />
+                      <span>New product</span>
                     </Link>
                   }
                 />

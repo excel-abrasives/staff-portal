@@ -3,6 +3,7 @@ import { apiErrorMessage, apiRequest } from "../lib/api";
 import { imageSrc } from "../lib/image";
 import type { UploadResult } from "../lib/types";
 import { Button } from "./Button";
+import { UploadIcon } from "./Icons";
 
 async function uploadImage(file: File): Promise<UploadResult> {
   const formData = new FormData();
@@ -56,6 +57,7 @@ export function ImageUploadButton({
       <Button
         variant="secondary"
         size="sm"
+        icon={<UploadIcon className="h-4 w-4 shrink-0" />}
         loading={busy}
         disabled={disabled}
         disabledReason={disabledReason}

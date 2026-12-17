@@ -3,7 +3,7 @@ import { apiErrorMessage, apiFieldErrors, apiPost } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "./Toast";
 import { Button } from "./Button";
-import { FormField, inputClass } from "./FormField";
+import { FormField, PasswordInput } from "./FormField";
 import { Modal } from "./Modal";
 
 export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
@@ -66,11 +66,9 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     >
       <form id="change-password-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         <FormField label="Current password" htmlFor="cp-current" required error={fieldErrors.currentPassword}>
-          <input
+          <PasswordInput
             id="cp-current"
-            type="password"
             autoComplete="current-password"
-            className={inputClass}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
           />
@@ -82,21 +80,17 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           hint="Minimum 8 characters."
           error={fieldErrors.newPassword}
         >
-          <input
+          <PasswordInput
             id="cp-new"
-            type="password"
             autoComplete="new-password"
-            className={inputClass}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
           />
         </FormField>
         <FormField label="Confirm new password" htmlFor="cp-confirm" required error={fieldErrors.confirmPassword}>
-          <input
+          <PasswordInput
             id="cp-confirm"
-            type="password"
             autoComplete="new-password"
-            className={inputClass}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />

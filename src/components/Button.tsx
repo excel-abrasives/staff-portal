@@ -5,6 +5,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  /** Leading icon; replaced by the loading spinner while a mutation is in flight. */
+  icon?: ReactNode;
   /** Shown via title when the button is disabled, explaining why. */
   disabledReason?: string;
   children: ReactNode;
@@ -14,6 +16,7 @@ export function Button({
   variant = "primary",
   size = "md",
   loading = false,
+  icon,
   disabledReason,
   disabled,
   className = "",
@@ -33,9 +36,11 @@ export function Button({
       {loading ? (
         <span
           aria-hidden="true"
-          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+          className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
         />
-      ) : null}
+      ) : (
+        icon
+      )}
       {children}
     </button>
   );
