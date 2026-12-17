@@ -230,7 +230,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       />
 
       {formError ? (
-        <div role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+        <div role="alert" className="mb-4 border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           {formError}
         </div>
       ) : null}
@@ -291,9 +291,9 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
           )}
         </Section>
 
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-base font-semibold text-ink">Enquiry recipients</h2>
-          <p className="mt-0.5 text-xs text-muted">New website enquiries are emailed to these addresses. At least one is required.</p>
+        <section className="border border-border bg-surface p-4 sm:p-5">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Enquiry recipients</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">New website enquiries are emailed to these addresses. At least one is required.</p>
           <div className="mt-4 flex flex-col gap-2">
             {form.enquiryRecipients.map((recipient, index) => (
               <div key={index} className="flex flex-wrap items-end gap-2">
@@ -422,9 +422,9 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      {description ? <p className="mt-0.5 text-xs text-muted">{description}</p> : null}
+    <section className="border border-border bg-surface p-4 sm:p-5">
+      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+      {description ? <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p> : null}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div>
     </section>
   );

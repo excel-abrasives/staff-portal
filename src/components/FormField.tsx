@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/40 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
+  "w-full rounded-none border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition-colors duration-150 focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
 
 export const textareaClass = `${inputClass} min-h-24 resize-y`;
 
@@ -28,12 +28,12 @@ export function FormField({
 }: FormFieldProps) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <label htmlFor={htmlFor} className="text-sm font-medium text-ink">
+      <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
         {label}
         {required ? <span className="text-danger"> *</span> : null}
       </label>
       {children}
-      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
+      {hint ? <p className="text-xs leading-relaxed text-muted">{hint}</p> : null}
       {error ? (
         <p role="alert" className="text-xs font-medium text-danger">
           {error}
@@ -67,7 +67,7 @@ export function CheckboxField({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+        className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
       />
       <span className="min-w-0">
         <span className="block text-ink">{label}</span>

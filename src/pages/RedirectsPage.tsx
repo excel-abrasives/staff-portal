@@ -66,7 +66,7 @@ export function RedirectsPage() {
     {
       key: "createdAt",
       header: "Created",
-      className: "whitespace-nowrap text-muted",
+      className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
       cell: (redirect) => formatIST(redirect.createdAt),
     },
     {
@@ -239,7 +239,7 @@ function RedirectDrawer({
     >
       <form id="redirect-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             {formError}
           </p>
         ) : null}

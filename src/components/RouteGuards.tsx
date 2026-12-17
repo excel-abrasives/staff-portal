@@ -10,14 +10,14 @@ export function RequireAuth() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-lg p-6">
+      <div className="mx-auto max-w-lg px-4 py-16">
         <LoadingSkeleton label="Checking your session…" />
       </div>
     );
   }
   if (isError) {
     return (
-      <div className="mx-auto max-w-lg p-6">
+      <div className="mx-auto max-w-lg px-4 py-16">
         <ErrorState
           title="Couldn't verify your session"
           message={errorMessage ?? "The server could not be reached."}

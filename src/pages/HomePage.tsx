@@ -3,6 +3,7 @@ import { Navigate, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { firstAllowedPath } from "../lib/permissions";
 import { Button } from "../components/Button";
+import { buttonClass } from "../components/buttonStyles";
 
 export function HomePage() {
   const { permissions, user, logout } = useAuth();
@@ -25,9 +26,9 @@ export function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-lg rounded-lg border border-border bg-surface p-6 text-center">
+    <div className="mx-auto max-w-lg border border-border bg-surface p-6 text-center">
       <h1 className="text-lg font-semibold text-ink">No sections available for your account</h1>
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 text-sm leading-relaxed text-muted">
         You are signed in as {user?.name} ({user?.role}), but your account does not have permission to use any
         website admin section yet. Ask an administrator to grant the permissions you need.
       </p>
@@ -43,19 +44,22 @@ export function HomePage() {
 export function NotFoundPage() {
   const { session } = useAuth();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
-      <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Excel Abrasives</p>
-        <h1 className="mt-2 text-xl font-semibold text-ink">Page not found</h1>
-        <p className="mt-2 text-sm text-muted">
+    <div className="grid-bg flex min-h-screen items-center justify-center bg-ink px-4 py-10">
+      <div className="theme-dark w-full max-w-md border border-line bg-panel p-6 text-center">
+        <img
+          src="/brand/logo-chip.png"
+          alt=""
+          width={320}
+          height={320}
+          className="mx-auto h-10 w-10"
+        />
+        <h1 className="mt-4 text-xl font-bold tracking-[-0.02em] text-ink">Page not found</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           The page you requested does not exist in the staff portal. Check the address or head back to the home
           section.
         </p>
-        <div className="mt-4">
-          <Link
-            to="/"
-            className="inline-flex items-center rounded-md border border-transparent bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover"
-          >
+        <div className="mt-5">
+          <Link to="/" className={buttonClass("primary", "md")}>
             {session ? "Go to home" : "Sign in"}
           </Link>
         </div>

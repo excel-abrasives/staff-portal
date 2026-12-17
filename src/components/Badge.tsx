@@ -4,10 +4,10 @@ export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const TONE_CLASS: Record<Tone, string> = {
   neutral: "border-border bg-surface-2 text-muted",
-  info: "border-info/20 bg-info-soft text-info",
-  success: "border-success/20 bg-success-soft text-success",
-  warning: "border-warning/20 bg-warning-soft text-warning",
-  danger: "border-danger/20 bg-danger-soft text-danger",
+  info: "border-info/25 bg-info-soft text-info",
+  success: "border-success/25 bg-success-soft text-success",
+  warning: "border-warning/25 bg-warning-soft text-warning",
+  danger: "border-danger/25 bg-danger-soft text-danger",
 };
 
 const STATUS_TONES: Record<string, Tone> = {
@@ -42,7 +42,7 @@ export function Badge({ children, status, tone, className = "" }: BadgeProps) {
   const resolved = tone ?? (status ? statusTone(status) : "neutral");
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${TONE_CLASS[resolved]} ${className}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-none border px-1.5 py-1 font-mono text-[10px] leading-none font-medium tracking-[0.08em] uppercase ${TONE_CLASS[resolved]} ${className}`}
     >
       {children}
     </span>

@@ -1,5 +1,6 @@
 import { useId, useRef, type ReactNode } from "react";
 import { useDialogFocus } from "../lib/useDialogFocus";
+import { CloseIcon } from "./Icons";
 
 interface ModalProps {
   open: boolean;
@@ -26,7 +27,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-sidebar/55 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/65 p-4 sm:items-center"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -37,24 +38,24 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`max-h-[90vh] w-full ${maxWidthClass} overflow-y-auto rounded-lg border border-border bg-surface shadow-xl focus:outline-none`}
+        className={`max-h-[90vh] w-full ${maxWidthClass} overflow-y-auto rounded-none border border-border bg-surface text-ink shadow-[0_24px_60px_-24px_rgba(14,15,19,0.55)] focus:outline-none`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <h2 id={titleId} className="text-base font-semibold text-ink">
+          <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded px-1.5 py-0.5 text-muted hover:bg-surface-2 hover:text-ink"
+            className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center border border-transparent text-muted transition-colors hover:border-border hover:bg-surface-2 hover:text-ink"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
         <div className="px-5 py-4">{children}</div>
         {footer ? (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-surface-2/60 px-5 py-3">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
             {footer}
           </div>
         ) : null}

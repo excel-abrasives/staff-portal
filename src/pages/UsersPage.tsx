@@ -103,12 +103,12 @@ export function UsersPage() {
     {
       key: "email",
       header: "Email",
-      cell: (user) => <span className="text-sm">{user.email || "—"}</span>,
+      cell: (user) => <span className="font-mono text-xs">{user.email || "—"}</span>,
     },
     {
       key: "phone",
       header: "Phone",
-      cell: (user) => <span className="whitespace-nowrap text-sm">{user.phone || "—"}</span>,
+      cell: (user) => <span className="font-mono text-xs whitespace-nowrap">{user.phone || "—"}</span>,
     },
     {
       key: "role",
@@ -118,11 +118,14 @@ export function UsersPage() {
     {
       key: "isActive",
       header: "Status",
+      className: "whitespace-nowrap",
       cell: (user) => (
         <div className="flex flex-col items-start gap-1">
           <Badge tone={user.isActive ? "success" : "neutral"}>{user.isActive ? "Active" : "Inactive"}</Badge>
           {user.mustChangePassword ? (
-            <span className="text-[11px] text-muted">Temp password pending</span>
+            <span className="font-mono text-[10px] tracking-[0.04em] whitespace-nowrap text-warning uppercase">
+              Temp password pending
+            </span>
           ) : null}
         </div>
       ),
@@ -132,7 +135,7 @@ export function UsersPage() {
       header: "Permissions",
       cell: (user) => (
         <span
-          className="whitespace-nowrap text-sm tabular-nums"
+          className="whitespace-nowrap font-mono text-xs tabular-nums"
           title={user.permissions.map((flag) => PERMISSION_LABELS[flag] ?? flag).join("\n")}
         >
           {user.permissions.length} / {ALL_PERMISSIONS.length}
@@ -142,16 +145,17 @@ export function UsersPage() {
     {
       key: "lastLoginAt",
       header: "Last login",
-      className: "whitespace-nowrap text-xs text-muted",
+      className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
       cell: (user) => formatIST(user.lastLoginAt),
     },
     {
       key: "actions",
       header: "Actions",
+      className: "whitespace-nowrap",
       cell: (user) => {
         const isSelf = currentUser?.id === user.id;
         return (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-nowrap gap-1">
             <Button variant="secondary" size="sm" onClick={() => setDrawer({ mode: "edit", user })}>
               Edit
             </Button>
@@ -209,12 +213,12 @@ export function UsersPage() {
         <div
           role="status"
           aria-live="polite"
-          className="mb-4 rounded-lg border border-warning/40 bg-warning-soft p-4"
+          className="mb-4 border border-warning/40 bg-warning-soft p-4"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-ink">Temporary password for {tempPassword.label}</h2>
-              <p className="mt-0.5 text-xs text-warning">
+              <h2 className="text-[15px] font-semibold text-ink">Temporary password for {tempPassword.label}</h2>
+              <p className="mt-1 text-xs leading-relaxed text-warning">
                 This password is shown only once. Copy it now and share it securely — it will not be displayed again.
               </p>
             </div>
@@ -223,7 +227,7 @@ export function UsersPage() {
             </Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <code className="select-all rounded-md border border-border bg-surface px-3 py-1.5 font-mono text-sm text-ink">
+            <code className="select-all border border-line bg-ink px-3 py-1.5 font-mono text-sm text-signal">
               {tempPassword.password}
             </code>
             <Button variant="secondary" size="sm" onClick={() => void handleCopy()}>
@@ -434,7 +438,7 @@ function UserDrawer({
     >
       <form id="user-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             {formError}
           </p>
         ) : null}
@@ -484,11 +488,11 @@ function UserDrawer({
             </p>
           ) : null}
           {isAdminRole ? (
-            <p className="mb-2 rounded-md border border-info/20 bg-info-soft px-3 py-2 text-xs text-info">
+            <p className="mb-2 border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
               ADMIN users always have every permission flag. The API returns the full effective list.
             </p>
           ) : null}
-          <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+          <div className="flex flex-col gap-2.5 border border-border bg-surface-2/40 p-3">
             {ALL_PERMISSIONS.map((flag) => (
               <CheckboxField
                 key={flag}

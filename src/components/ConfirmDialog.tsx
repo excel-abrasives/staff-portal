@@ -43,9 +43,9 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="text-sm text-ink">{message}</p>
+      <p className="text-sm leading-relaxed text-ink">{message}</p>
       {error ? (
-        <p role="alert" className="mt-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+        <p role="alert" className="mt-3 border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}
         </p>
       ) : null}

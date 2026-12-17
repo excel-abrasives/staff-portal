@@ -89,7 +89,7 @@ export function ImagePreview({
   if (!src) {
     return (
       <div
-        className={`flex items-center justify-center rounded border border-dashed border-border bg-surface-2 text-center text-xs text-muted ${className}`}
+        className={`flex items-center justify-center rounded-none border border-dashed border-border bg-surface-2 text-center text-xs text-muted ${className}`}
       >
         No image
       </div>
@@ -98,7 +98,7 @@ export function ImagePreview({
   if (failed) {
     return (
       <div
-        className={`flex items-center justify-center rounded border border-dashed border-border bg-surface-2 px-1 text-center text-xs text-muted ${className}`}
+        className={`flex items-center justify-center rounded-none border border-dashed border-border bg-surface-2 px-1 text-center text-xs text-muted ${className}`}
       >
         Preview unavailable
       </div>
@@ -109,7 +109,7 @@ export function ImagePreview({
       src={src}
       alt={alt || "Image preview"}
       onError={() => setFailedSrc(src)}
-      className={`rounded border border-border bg-surface-2 object-cover ${className}`}
+      className={`rounded-none border border-border bg-surface-2 object-contain ${className}`}
     />
   );
 }

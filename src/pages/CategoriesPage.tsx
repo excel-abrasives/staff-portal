@@ -68,14 +68,14 @@ export function CategoriesPage() {
       header: "Sort",
       headerClassName: "text-right",
       className: "text-right tabular-nums",
-      cell: (category) => category.sortIndex,
+      cell: (category) => <span className="font-mono text-xs text-muted tabular-nums">{category.sortIndex}</span>,
     },
     {
       key: "productCount",
       header: "Products",
       headerClassName: "text-right",
       className: "text-right tabular-nums",
-      cell: (category) => category.productCount,
+      cell: (category) => <span className="font-mono text-xs tabular-nums">{category.productCount}</span>,
     },
     {
       key: "actions",
@@ -246,7 +246,7 @@ function CategoryDrawer({
     >
       <form id="category-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             {formError}
           </p>
         ) : null}

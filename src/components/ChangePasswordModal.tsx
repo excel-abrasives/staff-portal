@@ -102,7 +102,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           />
         </FormField>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             {formError}
           </p>
         ) : null}

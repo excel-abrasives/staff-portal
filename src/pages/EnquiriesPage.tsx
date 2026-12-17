@@ -55,7 +55,7 @@ export function EnquiriesPage() {
       header: "Phone / email",
       cell: (enquiry) => (
         <div className="min-w-[130px] text-xs">
-          <p className="text-ink">{enquiry.phone}</p>
+          <p className="font-mono text-ink">{enquiry.phone}</p>
           <p className="text-muted">{enquiry.email || "—"}</p>
         </div>
       ),
@@ -80,7 +80,7 @@ export function EnquiriesPage() {
     {
       key: "createdAt",
       header: "Received",
-      className: "whitespace-nowrap text-xs text-muted",
+      className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
       cell: (enquiry) => formatIST(enquiry.createdAt),
     },
     {
@@ -93,7 +93,7 @@ export function EnquiriesPage() {
             event.stopPropagation();
             setSelectedId(enquiry.id);
           }}
-          className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary hover:bg-surface-2"
+          className="inline-flex h-8 items-center border border-border bg-surface px-2.5 font-mono text-[10px] font-medium tracking-[0.08em] text-ink uppercase transition-colors hover:bg-surface-2"
         >
           Open
         </button>
@@ -108,8 +108,12 @@ export function EnquiriesPage() {
         subtitle="Website enquiries, newest first. Click a row to read the full message and update its status."
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Filter enquiries by status" className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div
+          role="group"
+          aria-label="Filter enquiries by status"
+          className="flex flex-wrap gap-1 border border-border bg-surface p-1"
+        >
           {TABS.map((tab) => {
             const active = status === tab.value;
             return (
@@ -118,8 +122,10 @@ export function EnquiriesPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStatus(tab.value)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  active ? "bg-primary text-white" : "text-muted hover:bg-surface-2 hover:text-ink"
+                className={`h-8 px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
+                  active
+                    ? "bg-primary text-on-primary"
+                    : "text-muted hover:bg-surface-2 hover:text-ink"
                 }`}
               >
                 {tab.label}
@@ -127,8 +133,8 @@ export function EnquiriesPage() {
             );
           })}
         </div>
-        <p className="text-xs text-muted">
-          Loaded {items.length} enquir{items.length === 1 ? "y" : "ies"}
+        <p className="font-mono text-[11px] text-muted">
+          Loaded <span className="tabular-nums">{items.length}</span> enquir{items.length === 1 ? "y" : "ies"}
           {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
         </p>
       </div>
@@ -195,6 +201,9 @@ export function EnquiriesPage() {
   );
 }
 
+const detailLabel = "font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase";
+const detailLink = "font-medium text-ink underline decoration-border underline-offset-2 transition-colors hover:decoration-ink";
+
 function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -236,39 +245,41 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
         />
       ) : enquiry ? (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <Badge status={enquiry.status}>{enquiry.status}</Badge>
-            <span className="text-xs text-muted">Received {formatIST(enquiry.createdAt)}</span>
+            <span className="font-mono text-[11px] text-muted tabular-nums">
+              Received {formatIST(enquiry.createdAt)}
+            </span>
           </div>
 
           {actionError ? (
-            <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+            <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
               {actionError}
             </p>
           ) : null}
 
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted">Name</dt>
-              <dd className="mt-0.5 text-sm text-ink">{enquiry.name}</dd>
+              <dt className={detailLabel}>Name</dt>
+              <dd className="mt-1 text-sm text-ink">{enquiry.name}</dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted">Company</dt>
-              <dd className="mt-0.5 text-sm text-ink">{enquiry.company || "—"}</dd>
+              <dt className={detailLabel}>Company</dt>
+              <dd className="mt-1 text-sm text-ink">{enquiry.company || "—"}</dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted">Phone</dt>
-              <dd className="mt-0.5 text-sm">
-                <a href={`tel:${enquiry.phone}`} className="font-medium text-primary hover:underline">
+              <dt className={detailLabel}>Phone</dt>
+              <dd className="mt-1 text-sm">
+                <a href={`tel:${enquiry.phone}`} className={`font-mono ${detailLink}`}>
                   {enquiry.phone}
                 </a>
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted">Email</dt>
-              <dd className="mt-0.5 text-sm">
+              <dt className={detailLabel}>Email</dt>
+              <dd className="mt-1 text-sm">
                 {enquiry.email ? (
-                  <a href={`mailto:${enquiry.email}`} className="font-medium text-primary hover:underline">
+                  <a href={`mailto:${enquiry.email}`} className={detailLink}>
                     {enquiry.email}
                   </a>
                 ) : (
@@ -277,11 +288,11 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted">Product</dt>
-              <dd className="mt-0.5 text-sm">
+              <dt className={detailLabel}>Product</dt>
+              <dd className="mt-1 text-sm">
                 {enquiry.product ? (
                   hasPermission("products.manage") && enquiry.productId ? (
-                    <Link to={`/products/${enquiry.productId}`} className="font-medium text-primary hover:underline">
+                    <Link to={`/products/${enquiry.productId}`} className={detailLink}>
                       {enquiry.product.name}
                     </Link>
                   ) : (
@@ -293,14 +304,14 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted">Source page</dt>
-              <dd className="mt-0.5 break-all font-mono text-xs text-ink">{enquiry.sourcePage || "—"}</dd>
+              <dt className={detailLabel}>Source page</dt>
+              <dd className="mt-1 font-mono text-xs break-all text-ink">{enquiry.sourcePage || "—"}</dd>
             </div>
           </dl>
 
           <div>
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Message</h3>
-            <p className="mt-1 whitespace-pre-wrap rounded-md border border-border bg-surface-2/50 p-3 text-sm text-ink">
+            <h3 className={detailLabel}>Message</h3>
+            <p className="mt-1.5 border border-border bg-bg px-3 py-3 text-sm leading-relaxed whitespace-pre-wrap text-ink">
               {enquiry.message}
             </p>
           </div>

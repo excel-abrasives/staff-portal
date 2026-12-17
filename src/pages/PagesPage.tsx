@@ -70,7 +70,7 @@ export function PagesPage() {
       key: "updatedAt",
       header: "Updated",
       className: "whitespace-nowrap text-muted",
-      cell: (page) => formatIST(page.updatedAt),
+      cell: (page) => <span className="whitespace-nowrap font-mono text-xs text-muted tabular-nums">{formatIST(page.updatedAt)}</span>,
     },
     {
       key: "actions",
@@ -242,7 +242,7 @@ function PageDrawer({
     >
       <form id="page-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             {formError}
           </p>
         ) : null}

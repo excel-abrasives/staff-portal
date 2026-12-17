@@ -168,10 +168,10 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
   };
 
   return (
-    <div className="rounded-lg border border-border bg-surface-2/40 p-3">
+    <div className="border border-border bg-bg p-3">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[160px] flex-1">
-          <label htmlFor={`group-title-${groupId}`} className="text-xs font-medium text-muted">
+          <label htmlFor={`group-title-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Group title
           </label>
           <input
@@ -183,7 +183,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           />
         </div>
         <div className="w-24">
-          <label htmlFor={`group-sort-${groupId}`} className="text-xs font-medium text-muted">
+          <label htmlFor={`group-sort-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Sort index
           </label>
           <input
@@ -217,7 +217,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           rows.map((row, index) => (
             <div key={row.id} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_5rem_auto_auto] sm:items-end">
               <div>
-                <label htmlFor={`row-label-${row.id}`} className="text-xs text-muted">
+                <label htmlFor={`row-label-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                   Label
                 </label>
                 <input
@@ -234,7 +234,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 />
               </div>
               <div>
-                <label htmlFor={`row-value-${row.id}`} className="text-xs text-muted">
+                <label htmlFor={`row-value-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                   Value
                 </label>
                 <input
@@ -251,7 +251,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 />
               </div>
               <div>
-                <label htmlFor={`row-sort-${row.id}`} className="text-xs text-muted">
+                <label htmlFor={`row-sort-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                   Sort
                 </label>
                 <input
@@ -294,7 +294,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
 
       <div className="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-[1fr_1.4fr_5rem_auto] sm:items-end">
         <div>
-          <label htmlFor={`new-row-label-${groupId}`} className="text-xs text-muted">
+          <label htmlFor={`new-row-label-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             New row label
           </label>
           <input
@@ -305,7 +305,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           />
         </div>
         <div>
-          <label htmlFor={`new-row-value-${groupId}`} className="text-xs text-muted">
+          <label htmlFor={`new-row-value-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             New row value
           </label>
           <input
@@ -316,7 +316,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           />
         </div>
         <div>
-          <label htmlFor={`new-row-sort-${groupId}`} className="text-xs text-muted">
+          <label htmlFor={`new-row-sort-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Sort
           </label>
           <input
@@ -414,10 +414,10 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
   };
 
   return (
-    <div className="rounded-lg border border-border bg-surface-2/40 p-3">
+    <div className="border border-border bg-bg p-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem] sm:items-end">
         <div>
-          <label htmlFor={`table-title-${tableId}`} className="text-xs font-medium text-muted">
+          <label htmlFor={`table-title-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Table title
           </label>
           <input
@@ -429,7 +429,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           />
         </div>
         <div>
-          <label htmlFor={`table-sort-${tableId}`} className="text-xs font-medium text-muted">
+          <label htmlFor={`table-sort-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Sort index
           </label>
           <input
@@ -443,7 +443,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <div>
-          <label htmlFor={`table-columns-${tableId}`} className="text-xs font-medium text-muted">
+          <label htmlFor={`table-columns-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Columns (comma-separated)
           </label>
           <input
@@ -455,7 +455,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           />
         </div>
         <div>
-          <label htmlFor={`table-note-${tableId}`} className="text-xs font-medium text-muted">
+          <label htmlFor={`table-note-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
             Note
           </label>
           <input
@@ -478,7 +478,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
               <div key={rowIndex} className="flex flex-wrap items-end gap-2">
                 <div className="grid flex-1 gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(7rem, 1fr))` }}>
                   {columns.map((column, columnIndex) => (
-                    <label key={columnIndex} className="flex min-w-0 flex-col gap-0.5 text-xs text-muted">
+                    <label key={columnIndex} className="flex min-w-0 flex-col gap-0.5 font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                       <span className="truncate">{column}</span>
                       <input
                         value={row[columnIndex] ?? ""}
@@ -565,7 +565,7 @@ function BuilderTableEditor({
     });
   };
   return (
-    <div className="rounded-md border border-border bg-surface p-3">
+    <div className="border border-border bg-bg p-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
         <input
           aria-label="Table title"
@@ -663,7 +663,7 @@ function BuilderGroupEditor({
   nextKey: () => number;
 }) {
   return (
-    <div className="rounded-md border border-border bg-surface p-3">
+    <div className="border border-border bg-bg p-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
         <input
           aria-label="Spec group title"
@@ -1022,7 +1022,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
           />
         </FormField>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger sm:col-span-2">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger sm:col-span-2">
             {formError}
           </p>
         ) : null}
@@ -1117,9 +1117,9 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
               </Button>
             </div>
             {addingGroup ? (
-              <div className="mb-3 flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface p-3">
+              <div className="mb-3 flex flex-wrap items-end gap-2 border border-border bg-bg p-3">
                 <div className="min-w-[160px] flex-1">
-                  <label htmlFor="new-group-title" className="text-xs font-medium text-muted">
+                  <label htmlFor="new-group-title" className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                     Title
                   </label>
                   <input
@@ -1130,7 +1130,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
                   />
                 </div>
                 <div className="w-24">
-                  <label htmlFor="new-group-sort" className="text-xs font-medium text-muted">
+                  <label htmlFor="new-group-sort" className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                     Sort index
                   </label>
                   <input
@@ -1169,7 +1169,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
               </Button>
             </div>
             {addingTable ? (
-              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
+              <div className="mb-3 flex flex-col gap-2 border border-border bg-bg p-3">
                 <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
                   <input
                     aria-label="New table title"

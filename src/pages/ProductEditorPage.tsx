@@ -344,9 +344,9 @@ function ProductEditor({
       />
 
       {noCategories ? (
-        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-sm text-ink">
+        <div className="mb-4 border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink">
           No categories exist yet.{" "}
-          <Link to="/categories" className="font-medium text-primary underline">
+          <Link to="/categories" className="font-semibold text-ink underline decoration-signal-ink decoration-2 underline-offset-2 hover:decoration-ink">
             Create a category
           </Link>{" "}
           before adding a product.
@@ -354,14 +354,14 @@ function ProductEditor({
       ) : null}
 
       {summaryError ? (
-        <div role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+        <div role="alert" className="mb-4 border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           {summaryError}
         </div>
       ) : null}
 
       <form id="product-form" onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 text-base font-semibold text-ink">Basics</h2>
+        <section className="border border-border bg-surface p-4 sm:p-5">
+          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Basics</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Name" htmlFor="product-name" required error={fieldErrors.name}>
               <input
@@ -438,8 +438,8 @@ function ProductEditor({
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 text-base font-semibold text-ink">Content</h2>
+        <section className="border border-border bg-surface p-4 sm:p-5">
+          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Content</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               label="Intro"
@@ -504,7 +504,7 @@ function ProductEditor({
                   {facts.map((fact, index) => (
                     <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
                       <div>
-                        <label htmlFor={`fact-label-${index}`} className="text-xs text-muted">
+                        <label htmlFor={`fact-label-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                           Label
                         </label>
                         <input
@@ -521,7 +521,7 @@ function ProductEditor({
                         />
                       </div>
                       <div>
-                        <label htmlFor={`fact-value-${index}`} className="text-xs text-muted">
+                        <label htmlFor={`fact-value-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                           Value
                         </label>
                         <input
@@ -561,8 +561,8 @@ function ProductEditor({
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 text-base font-semibold text-ink">Images</h2>
+        <section className="border border-border bg-surface p-4 sm:p-5">
+          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Images</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Main image" htmlFor="product-image" required className="sm:col-span-2" error={fieldErrors.image}>
               <div className="flex flex-wrap items-start gap-3">
@@ -634,7 +634,7 @@ function ProductEditor({
                   <div key={index} className="grid gap-2 py-3 sm:grid-cols-[auto_1fr_1fr_5rem_auto] sm:items-start">
                     <ImagePreview url={item.url} alt={item.alt} className="h-16 w-24" />
                     <div>
-                      <label htmlFor={`gallery-url-${index}`} className="text-xs text-muted">
+                      <label htmlFor={`gallery-url-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                         Image URL
                       </label>
                       <input
@@ -663,7 +663,7 @@ function ProductEditor({
                       </div>
                     </div>
                     <div>
-                      <label htmlFor={`gallery-alt-${index}`} className="text-xs text-muted">
+                      <label htmlFor={`gallery-alt-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                         Alt text
                       </label>
                       <input
@@ -680,7 +680,7 @@ function ProductEditor({
                       />
                     </div>
                     <div>
-                      <label htmlFor={`gallery-sort-${index}`} className="text-xs text-muted">
+                      <label htmlFor={`gallery-sort-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                         Sort
                       </label>
                       <input
@@ -714,8 +714,8 @@ function ProductEditor({
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 text-base font-semibold text-ink">SEO</h2>
+        <section className="border border-border bg-surface p-4 sm:p-5">
+          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">SEO</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="SEO title" htmlFor="product-seo-title" error={fieldErrors.seoTitle}>
               <input
@@ -736,8 +736,8 @@ function ProductEditor({
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-1 text-base font-semibold text-ink">Industries</h2>
+        <section className="border border-border bg-surface p-4 sm:p-5">
+          <h2 className="mb-1 text-[15px] font-semibold tracking-[-0.01em] text-ink">Industries</h2>
           <p className="mb-3 text-xs text-muted">Choose the industries this product is linked to.</p>
           {fieldErrors.industryIds ? (
             <p role="alert" className="mb-2 text-xs font-medium text-danger">
@@ -762,10 +762,10 @@ function ProductEditor({
         </section>
       </form>
 
-      <section className="mt-5 rounded-lg border border-border bg-surface p-4 sm:p-5">
+      <section className="mt-5 border border-border bg-surface p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-ink">Variants</h2>
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Variants</h2>
             <p className="text-xs text-muted">Each variant can carry its own features, image, spec groups and spec tables.</p>
           </div>
           {product ? (
@@ -794,7 +794,7 @@ function ProductEditor({
                       {variant.group ? <Badge tone="info">{variant.group}</Badge> : null}
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-xs text-muted">{variant.description || "No description"}</p>
-                    <p className="mt-1 text-xs text-muted">
+                    <p className="mt-1 font-mono text-[11px] text-muted tabular-nums">
                       {(variant.features ?? []).length} feature{(variant.features ?? []).length === 1 ? "" : "s"} ·{" "}
                       {(variant.specGroups ?? []).length} spec group{(variant.specGroups ?? []).length === 1 ? "" : "s"} ·{" "}
                       {(variant.specTables ?? []).length} spec table{(variant.specTables ?? []).length === 1 ? "" : "s"} ·

@@ -90,7 +90,7 @@ export function IndustriesPage() {
       header: "Sort",
       headerClassName: "text-right",
       className: "text-right tabular-nums",
-      cell: (industry) => industry.sortIndex,
+      cell: (industry) => <span className="font-mono text-xs text-muted tabular-nums">{industry.sortIndex}</span>,
     },
     {
       key: "actions",
@@ -286,7 +286,7 @@ function IndustryDrawer({
     >
       <form id="industry-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         {formError ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             {formError}
           </p>
         ) : null}
@@ -361,7 +361,7 @@ function IndustryDrawer({
           {productsLoading ? (
             <p className="text-xs text-muted">Loading products…</p>
           ) : productsError ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+            <div role="alert" className="flex flex-wrap items-center gap-2 border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
               <span>Couldn't load products: {productsError}</span>
               <Button variant="secondary" size="sm" onClick={onRetryProducts}>
                 Retry
@@ -372,7 +372,7 @@ function IndustryDrawer({
           ) : filteredProducts.length === 0 ? (
             <p className="text-xs text-muted">No products match “{productFilter}”.</p>
           ) : (
-            <div className="flex max-h-60 flex-col gap-2 overflow-y-auto rounded-md border border-border p-3">
+            <div className="flex max-h-60 flex-col gap-2 overflow-y-auto border border-border bg-surface p-3">
               {filteredProducts.map((product) => (
                 <CheckboxField
                   key={product.id}
