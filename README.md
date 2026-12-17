@@ -2,7 +2,7 @@
 
 One React SPA for **all staff**: website admin (products, specs, enquiries, pages, redirects, settings, users) **and** sales console (dispatch queue, payment approvals, customers, PIs, ledger, visits map, audit log, exports) — plus the public payment page `/pay/<share_token>`.
 
-**Status:** folder only — no code yet. Build from [`../docs/apps/web-portal.md`](../docs/apps/web-portal.md).
+**Status:** website-admin slice implemented (login/session, permission-gated shell, products list + editor with image upload, variants/specs, categories, industries, enquiries inbox, pages, redirects, users with one-time temp passwords, settings). Sales console screens and `/pay/<share_token>` are still pending.
 
 ## Stack
 
