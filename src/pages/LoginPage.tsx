@@ -173,11 +173,6 @@ export function LoginPage() {
       <main className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden bg-paper px-5 py-8 text-ink sm:px-8 lg:min-h-screen lg:border-l lg:border-line lg:px-10 lg:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 scale-105 opacity-[0.12] blur-[3px] saturate-50"
-          style={bannerBackground}
-        />
-        <div
-          aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
