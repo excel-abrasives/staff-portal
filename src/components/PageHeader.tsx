@@ -32,7 +32,7 @@ export function PageHeader({ title, subtitle, actions, backTo }: PageHeaderProps
         {backTo ? (
           <Link
             to={backTo.to}
-            className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase transition-colors hover:text-ink sm:mt-1.5"
+            className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-control py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase transition-colors hover:text-ink sm:mt-1.5"
           >
             <ArrowLeftIcon className="h-3 w-3" /> {backTo.label}
           </Link>

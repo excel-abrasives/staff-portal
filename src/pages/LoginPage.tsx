@@ -159,23 +159,23 @@ export function LoginPage() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     disabled={submitting}
-                    className="rounded-xl!"
+                    className="rounded-control!"
                   />
                 </FormField>
                 <FormField label="Password" htmlFor="login-password" required>
-                  <div className="[&_button]:rounded-lg">
+                  <div className="[&_button]:rounded-xs">
                     <PasswordInput
                       id="login-password"
                       autoComplete="current-password"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       disabled={submitting}
-                      className="rounded-xl!"
+                      className="rounded-control!"
                     />
                   </div>
                 </FormField>
                 {error ? <ErrorBanner>{error}</ErrorBanner> : null}
-                <Button type="submit" loading={submitting} className="w-full rounded-xl!">
+                <Button type="submit" loading={submitting} className="w-full rounded-control!">
                   {submitting ? "Signing in…" : "Sign in"}
                 </Button>
               </form>

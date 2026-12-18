@@ -98,7 +98,7 @@ function SidebarNav({
                     end={item.end}
                     onClick={onNavigate}
                     className={({ isActive }) =>
-                      `flex items-center justify-between gap-2 px-2.5 py-2 text-sm font-medium transition-colors duration-150 ${
+                      `flex cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 py-2 text-sm font-medium transition-colors duration-150 ${
                         isActive
                           ? "bg-panel text-signal"
                           : "text-chalk/75 hover:bg-panel/60 hover:text-chalk"
@@ -111,7 +111,7 @@ function SidebarNav({
                           <item.icon className="h-4 w-4 shrink-0" />
                           <span className="truncate">{item.label}</span>
                         </span>
-                        {isActive ? <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 bg-signal" /> : null}
+                        {isActive ? <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal" /> : null}
                       </>
                     )}
                   </NavLink>
@@ -157,11 +157,11 @@ function AccountBlock({
         onClick={onChangePassword}
         aria-label="Change password"
         title="Change password"
-        className="flex min-w-0 flex-1 items-center gap-2.5 px-1.5 py-1.5 text-left transition-colors duration-150 hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1.5 text-left transition-colors duration-150 hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-panel font-mono text-[11px] leading-none font-medium tracking-[0.04em] text-signal"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line bg-panel font-mono text-[11px] leading-none font-medium tracking-[0.04em] text-signal"
         >
           {initials(user.name)}
         </span>
@@ -178,7 +178,7 @@ function AccountBlock({
         disabled={loggingOut}
         aria-label="Log out"
         title={loggingOut ? "Logging out…" : "Log out"}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line text-chalk transition-colors duration-150 hover:border-signal hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line text-chalk transition-colors duration-150 hover:border-signal hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loggingOut ? (
           <span
@@ -267,7 +267,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => setNavOpen(false)}
                 aria-label="Close navigation"
-                className="mr-3 inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line text-chalk transition-colors hover:border-signal hover:text-signal"
+                className="mr-3 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line text-chalk transition-colors hover:border-signal hover:text-signal"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -292,7 +292,7 @@ export function AppShell() {
               type="button"
               onClick={() => setNavOpen(true)}
               aria-label="Open navigation"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center border border-line text-chalk transition-colors hover:border-signal hover:text-signal lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line text-chalk transition-colors hover:border-signal hover:text-signal lg:hidden"
             >
               <MenuIcon className="h-5 w-5" />
             </button>
@@ -311,7 +311,7 @@ export function AppShell() {
           {user?.mustChangePassword ? (
             <div
               role="status"
-              className="mb-4 flex flex-wrap items-center justify-between gap-2 border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-control border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink"
             >
               <span className="flex items-center gap-2">
                 <AlertIcon className="h-4 w-4 shrink-0 text-warning" />

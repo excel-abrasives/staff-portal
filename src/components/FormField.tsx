@@ -3,7 +3,7 @@ import { FieldError } from "./ErrorBanner";
 import { EyeIcon, EyeOffIcon, LockIcon } from "./Icons";
 
 export const inputClass =
-  "w-full rounded-none border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition-colors duration-150 focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
+  "w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition-colors duration-150 focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
 
 export const textareaClass = `${inputClass} min-h-24 resize-y`;
 
@@ -55,7 +55,7 @@ export function PasswordInput({ className = "", ...props }: PasswordInputProps) 
           onClick={() => setVisible((value) => !value)}
           aria-label={visible ? "Hide password" : "Show password"}
           title={visible ? "Hide password" : "Show password"}
-          className="inline-flex h-8 w-8 items-center justify-center text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xs text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
           {visible ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
         </button>
@@ -122,7 +122,7 @@ export function CheckboxField({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
+        className="mt-0.5 h-4 w-4 shrink-0 rounded-xs accent-ink"
       />
       <span className="min-w-0">
         <span className="block text-ink">{label}</span>

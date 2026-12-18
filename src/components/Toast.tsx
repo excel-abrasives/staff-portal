@@ -58,7 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-2.5 border px-3.5 py-3 text-sm shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] ${TONE_CLASS[toast.tone]}`}
+            className={`pointer-events-auto flex items-start gap-2.5 rounded-control border px-3.5 py-3 text-sm shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] ${TONE_CLASS[toast.tone]}`}
           >
             <span aria-hidden="true" className={`theme-dark mt-1.5 h-1.5 w-1.5 shrink-0 ${DOT_CLASS[toast.tone]}`} />
             <p className="min-w-0 flex-1 text-[13px] leading-snug">{toast.message}</p>
@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Dismiss notification"
-              className="-mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center text-mute transition-colors hover:bg-panel hover:text-chalk"
+              className="-my-1 -mr-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs text-mute transition-colors hover:bg-panel hover:text-chalk"
             >
               <CloseIcon className="h-3.5 w-3.5" />
             </button>

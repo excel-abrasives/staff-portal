@@ -145,7 +145,7 @@ export function ProductsPage() {
               aria-label={`${product.onSite ? "Hide" : "Show"} ${product.name} on the public website`}
               disabled={pending}
               onClick={() => toggleMutation.mutate({ id: product.id, nextOnSite: !product.onSite })}
-              className={`inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-[10px] leading-none font-medium tracking-[0.06em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60 ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-control border px-2 py-1 font-mono text-[10px] leading-none font-medium tracking-[0.06em] uppercase transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${
                 product.onSite
                   ? "border-border bg-surface text-ink hover:border-ink"
                   : "border-border bg-surface-2 text-muted hover:border-muted hover:text-ink"

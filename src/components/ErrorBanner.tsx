@@ -12,7 +12,7 @@ export function ErrorBanner({ message, title, action, className = "", children }
   return (
     <div
       role="alert"
-      className={`border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger ${className}`.trim()}
+      className={`border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger rounded-control ${className}`.trim()}
     >
       {title ? <p className="font-semibold">{title}</p> : null}
       {action ? (

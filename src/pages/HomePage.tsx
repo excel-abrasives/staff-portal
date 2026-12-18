@@ -37,7 +37,7 @@ export function NotFoundPage() {
   const { session } = useAuth();
   return (
     <div className="grid-bg flex min-h-screen items-center justify-center bg-ink px-4 py-10">
-      <div className="theme-dark w-full max-w-md border border-line bg-panel p-6 text-center">
+      <div className="theme-dark w-full max-w-md rounded-card border border-line bg-panel p-6 text-center">
         <img
           src="/brand/logo-chip.png"
           alt=""

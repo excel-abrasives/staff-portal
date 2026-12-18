@@ -97,7 +97,7 @@ export function EnquiriesPage() {
         <div
           role="group"
           aria-label="Filter enquiries by status"
-          className="flex flex-wrap gap-1 border border-border bg-surface p-1"
+          className="flex flex-wrap gap-1 rounded-control border border-border bg-surface p-1"
         >
           {TABS.map((tab) => {
             const active = status === tab.value;
@@ -107,7 +107,7 @@ export function EnquiriesPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStatus(tab.value)}
-                className={`h-8 px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
+                className={`h-8 cursor-pointer rounded-control px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
                   active
                     ? "bg-primary text-on-primary"
                     : "text-muted hover:bg-surface-2 hover:text-ink"
@@ -293,7 +293,7 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
 
           <div>
             <h3 className={detailLabel}>Message</h3>
-            <p className="mt-1.5 border border-border bg-bg px-3 py-3 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+            <p className="mt-1.5 rounded-control border border-border bg-bg px-3 py-3 text-sm leading-relaxed whitespace-pre-wrap text-ink">
               {enquiry.message}
             </p>
           </div>

@@ -232,7 +232,7 @@ export function UsersPage() {
         <div
           role="status"
           aria-live="polite"
-          className="mb-4 border border-warning/40 bg-warning-soft p-4"
+          className="mb-4 rounded-control border border-warning/40 bg-warning-soft p-4"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -246,7 +246,7 @@ export function UsersPage() {
             </Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <code className="select-all border border-line bg-ink px-3 py-1.5 font-mono text-sm text-signal">
+            <code className="select-all rounded-control border border-line bg-ink px-3 py-1.5 font-mono text-sm text-signal">
               {tempPassword.password}
             </code>
             <Button variant="secondary" size="sm" onClick={() => void handleCopy()}>
@@ -506,7 +506,7 @@ function UserDrawer({
           <FieldError className="mb-1">{fieldErrors.permissions}</FieldError>
         ) : null}
         {isAdminRole ? (
-          <p className="mb-2 border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
+          <p className="mb-2 rounded-control border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
             ADMIN users always have every permission flag. The API returns the full effective list.
           </p>
         ) : null}

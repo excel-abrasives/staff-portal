@@ -6,7 +6,7 @@ type Padding = "none" | "sm" | "md" | "lg";
 const TONE_CLASS: Record<Tone, string> = {
   panel: "glass-panel",
   subtle: "glass-panel--subtle",
-  solid: "rounded-none border border-border bg-surface",
+  solid: "rounded-card border border-border bg-surface",
 };
 
 const PADDING_CLASS: Record<Padding, string> = {

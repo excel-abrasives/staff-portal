@@ -8,14 +8,14 @@ import { AlertIcon } from "./Icons";
 
 export function LoadingSkeleton({ label = "Loading…" }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" className="rounded-none border border-border bg-surface p-5">
+    <div role="status" aria-live="polite" className="rounded-card border border-border bg-surface p-5">
       <span className="sr-only">{label}</span>
       <div className="flex flex-col gap-3">
-        <div className="h-5 w-40 animate-pulse bg-surface-2" />
-        <div className="h-4 w-full max-w-xl animate-pulse bg-surface-2" />
-        <div className="h-4 w-full max-w-lg animate-pulse bg-surface-2" />
-        <div className="h-4 w-full max-w-md animate-pulse bg-surface-2" />
-        <div className="h-32 w-full animate-pulse bg-surface-2" />
+        <div className="h-5 w-40 animate-pulse rounded-xs bg-surface-2" />
+        <div className="h-4 w-full max-w-xl animate-pulse rounded-xs bg-surface-2" />
+        <div className="h-4 w-full max-w-lg animate-pulse rounded-xs bg-surface-2" />
+        <div className="h-4 w-full max-w-md animate-pulse rounded-xs bg-surface-2" />
+        <div className="h-32 w-full animate-pulse rounded-control bg-surface-2" />
       </div>
     </div>
   );
@@ -37,7 +37,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded-none border border-danger/30 bg-danger-soft px-4 py-4 text-sm text-ink"
+      className="rounded-card border border-danger/30 bg-danger-soft px-4 py-4 text-sm text-ink"
     >
       <p className="font-semibold text-danger">{title}</p>
       <p className="mt-1 leading-relaxed">{message}</p>
@@ -75,14 +75,14 @@ export function ForbiddenState({ permission, homePath }: { permission: string; h
     <GlassCard as="div" padding="lg" className="mx-auto max-w-lg text-center">
       <div
         aria-hidden="true"
-        className="mx-auto mb-3 flex h-10 w-10 items-center justify-center border border-danger/30 bg-danger-soft text-danger"
+        className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-control border border-danger/30 bg-danger-soft text-danger"
       >
         <AlertIcon className="h-5 w-5" />
       </div>
       <h2 className="text-lg font-semibold text-ink">Not authorised</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         Your account does not have permission to use this section. It requires the{" "}
-        <code className="border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-ink">{permission}</code>{" "}
+        <code className="rounded-xs border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-ink">{permission}</code>{" "}
         permission. Ask an administrator if you need access.
       </p>
       {homePath ? (

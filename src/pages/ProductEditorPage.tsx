@@ -347,7 +347,7 @@ function ProductEditor({
       />
 
       {noCategories ? (
-        <div className="mb-4 border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink">
+        <div className="mb-4 rounded-control border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink">
           No categories exist yet.{" "}
           <Link to="/categories" className="font-semibold text-ink underline decoration-signal-ink decoration-2 underline-offset-2 hover:decoration-ink">
             Create a category

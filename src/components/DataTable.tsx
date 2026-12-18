@@ -40,11 +40,11 @@ export function DataTable<T>({
   minWidthClass = "min-w-[720px]",
 }: DataTableProps<T>) {
   if (rows.length === 0) {
-    return <div className="rounded-none border border-border bg-surface p-6">{empty}</div>;
+    return <div className="rounded-card border border-border bg-surface p-6">{empty}</div>;
   }
 
   return (
-    <div className="max-w-full overflow-hidden rounded-none border border-border bg-surface">
+    <div className="max-w-full overflow-hidden rounded-card border border-border bg-surface">
       <div className="max-h-[70vh] max-w-full overflow-auto">
         <table className={`w-full border-collapse text-left text-sm ${minWidthClass}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}

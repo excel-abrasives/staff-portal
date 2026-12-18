@@ -57,6 +57,18 @@
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /*
+   * Radius system (portal):
+   *   --radius-xs      6px  → rounded-xs      badges/status pills, tiny chips, checkbox rounding, inline tokens
+   *   --radius-control 10px → rounded-control buttons, inputs, selects, textareas, icon buttons, nav/filter/tab items, toast
+   *   --radius-card    16px → rounded-card    solid cards/containers, DataTable wrapper + empty state, dropzones/previews, state boxes
+   * Glass surfaces keep their own values: .glass-panel 20px, .glass-panel--subtle 14px,
+   * Modal 20px, Drawer left corners 24px, Login card 28px.
+   */
+  --radius-xs: 6px;
+  --radius-control: 10px;
+  --radius-card: 16px;
 }
 
 /*

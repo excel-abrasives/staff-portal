@@ -42,7 +42,7 @@ export function Badge({ children, status, tone, className = "" }: BadgeProps) {
   const resolved = tone ?? (status ? statusTone(status) : "neutral");
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-none border px-1.5 py-1 font-mono text-[10px] leading-none font-medium tracking-[0.08em] uppercase ${TONE_CLASS[resolved]} ${className}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-1 font-mono text-[10px] leading-none font-medium tracking-[0.08em] uppercase ${TONE_CLASS[resolved]} ${className}`}
     >
       {children}
     </span>
