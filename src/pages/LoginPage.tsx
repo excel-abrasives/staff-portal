@@ -158,11 +158,11 @@ export function LoginPage() {
       >
         <div aria-hidden="true" className="absolute inset-0" style={bannerScrim} />
         <div aria-hidden="true" className="grid-bg absolute inset-0 opacity-50" />
-        <div className="relative z-10 flex h-full flex-col justify-between px-5 py-5 sm:px-8 sm:py-6">
+        <div className="relative z-10 flex h-full flex-col justify-between px-5 py-5 pr-16 sm:px-8 sm:py-6 sm:pr-24">
           <BrandLockup compact />
           <div>
             <span className="mono-label text-signal">Diamond · CBN · Bonded · Coated</span>
-            <p className="mt-2 max-w-xs text-lg leading-tight font-bold tracking-[-0.02em] text-balance text-chalk sm:text-xl">
+            <p className="mt-2 max-w-[14rem] text-lg leading-tight font-bold tracking-[-0.02em] text-balance text-chalk sm:max-w-xs sm:text-xl">
               Precision abrasives, managed in one place.
             </p>
           </div>
@@ -171,6 +171,11 @@ export function LoginPage() {
 
       {/* Login panel — 40% on desktop, below the band on mobile */}
       <main className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden bg-paper px-5 py-8 text-ink sm:px-8 lg:min-h-screen lg:border-l lg:border-line lg:px-10 lg:py-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 scale-105 opacity-[0.12] blur-[3px] saturate-50"
+          style={bannerBackground}
+        />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -185,19 +190,15 @@ export function LoginPage() {
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              "radial-gradient(65% 55% at 78% 16%, rgba(255,244,31,0.12) 0%, rgba(255,244,31,0) 70%), radial-gradient(60% 60% at 18% 88%, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 72%)",
+              "radial-gradient(58% 50% at 82% 12%, rgba(255,244,31,0.26) 0%, rgba(255,244,31,0.09) 46%, rgba(255,244,31,0) 72%), radial-gradient(62% 56% at 12% 88%, rgba(14,15,19,0.13) 0%, rgba(14,15,19,0) 68%), radial-gradient(60% 50% at 50% 45%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 70%)",
           }}
         />
 
         <div className="relative z-10 flex w-full max-w-sm flex-col">
-          <div className="mb-5 lg:hidden">
-            <BrandLockup compact tone="light" />
-          </div>
-
-          <div className="relative w-full overflow-hidden rounded-[28px] border border-white/70 bg-white/60 p-6 shadow-[0_24px_60px_-24px_rgba(14,15,19,0.28),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 sm:p-8">
+          <div className="relative w-full overflow-hidden rounded-[28px] border border-white/70 bg-white/45 p-6 shadow-[0_24px_60px_-24px_rgba(14,15,19,0.28),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_-18px_30px_-24px_rgba(14,15,19,0.18)] backdrop-blur-3xl backdrop-saturate-[1.8] sm:p-8">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.55)_0%,rgba(255,255,255,0.12)_28%,rgba(255,255,255,0)_48%,rgba(255,255,255,0.18)_100%)]"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.75)_0%,rgba(255,255,255,0.22)_28%,rgba(255,255,255,0)_48%,rgba(255,255,255,0.28)_100%)]"
             />
             <div className="relative">
               <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink">
@@ -216,23 +217,27 @@ export function LoginPage() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     disabled={submitting}
+                    className="rounded-xl!"
                   />
                 </FormField>
                 <FormField label="Password" htmlFor="login-password" required>
-                  <PasswordInput
-                    id="login-password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    disabled={submitting}
-                  />
+                  <div className="[&_button]:rounded-lg">
+                    <PasswordInput
+                      id="login-password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      disabled={submitting}
+                      className="rounded-xl!"
+                    />
+                  </div>
                 </FormField>
                 {error ? (
                   <p role="alert" className="border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
                     {error}
                   </p>
                 ) : null}
-                <Button type="submit" loading={submitting} className="w-full">
+                <Button type="submit" loading={submitting} className="w-full rounded-xl!">
                   {submitting ? "Signing in…" : "Sign in"}
                 </Button>
               </form>
