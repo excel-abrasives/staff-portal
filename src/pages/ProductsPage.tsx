@@ -9,6 +9,7 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { DataTable, type Column } from "../components/DataTable";
+import { GlassCard } from "../components/GlassCard";
 import { ImagePreview } from "../components/ImageInput";
 import { IconInput, selectClass } from "../components/FormField";
 import { PlusIcon, SearchIcon } from "../components/Icons";
@@ -82,6 +83,7 @@ export function ProductsPage() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-product"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-industries-products"] });
     },
   });
 
@@ -180,7 +182,7 @@ export function ProductsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 border border-border bg-surface p-3.5">
+      <GlassCard as="div" padding="sm" className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex min-w-[200px] flex-1 flex-col gap-1">
           <label htmlFor="products-search" className={filterLabelClass}>
             Search
@@ -232,7 +234,7 @@ export function ProductsPage() {
             Clear filters
           </Button>
         ) : null}
-      </div>
+      </GlassCard>
 
       {categoriesQuery.isError ? (
         <div className="mb-4">

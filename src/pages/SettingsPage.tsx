@@ -1,8 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiErrorMessage, apiFieldErrors, apiGet, apiPatch } from "../lib/api";
+import { apiErrorMessage, apiGet, apiPatch, parseFieldErrors } from "../lib/api";
 import type { SettingsData } from "../lib/types";
 import { Button } from "../components/Button";
+import { ErrorBanner, FieldError } from "../components/ErrorBanner";
+import { SectionCard } from "../components/GlassCard";
 import { FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
 import {
   GlobeIcon,
@@ -204,13 +206,11 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       setFieldErrors({});
       toast.show("Settings saved");
     } catch (err) {
-      const details = apiFieldErrors(err);
-      setFieldErrors(details);
-      setFormError(
-        Object.keys(details).length > 0
-          ? `${apiErrorMessage(err)} — fix the highlighted fields.`
-          : apiErrorMessage(err),
-      );
+      const parsed = parseFieldErrors(err, undefined, {
+        fixHint: (error) => `${apiErrorMessage(error)} — fix the highlighted fields.`,
+      });
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
     } finally {
       setSaving(false);
     }
@@ -269,11 +269,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
         }
       />
 
-      {formError ? (
-        <div role="alert" className="mb-4 border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
-          {formError}
-        </div>
-      ) : null}
+      {formError ? <ErrorBanner className="mb-4 px-3.5 py-2.5">{formError}</ErrorBanner> : null}
 
       <form id="settings-form" onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
         <Section title="Company">
@@ -351,9 +347,11 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
           )}
         </Section>
 
-        <section className="border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Enquiry recipients</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted">New website enquiries are emailed to these addresses. At least one is required.</p>
+        <SectionCard
+          title="Enquiry recipients"
+          description="New website enquiries are emailed to these addresses. At least one is required."
+          headerBorder={false}
+        >
           <div className="mt-4 flex flex-col gap-2">
             {form.enquiryRecipients.map((recipient, index) => (
               <div key={index} className="flex flex-wrap items-end gap-2">
@@ -395,11 +393,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
                 </Button>
               </div>
             ))}
-            {recipientError ? (
-              <p role="alert" className="text-xs font-medium text-danger">
-                {recipientError}
-              </p>
-            ) : null}
+            {recipientError ? <FieldError>{recipientError}</FieldError> : null}
             <div>
               <Button
                 variant="secondary"
@@ -416,7 +410,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
               </Button>
             </div>
           </div>
-        </section>
+        </SectionCard>
 
         <Section title="Payment">
           {input("settings-payment-vpa", "UPI VPA", "payment.upiVpa", form.payment.upiVpa, (v) => setPayment("upiVpa", v))}
@@ -503,10 +497,8 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <section className="border border-border bg-surface p-4 sm:p-5">
-      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-      {description ? <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p> : null}
+    <SectionCard title={title} description={description} headerBorder={false}>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div>
-    </section>
+    </SectionCard>
   );
 }

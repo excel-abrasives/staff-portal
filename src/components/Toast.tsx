@@ -22,9 +22,9 @@ const TONE_CLASS: Record<ToastTone, string> = {
 };
 
 const DOT_CLASS: Record<ToastTone, string> = {
-  success: "bg-[#6fbf87]",
-  error: "bg-danger-bright",
-  info: "bg-[#7fc5d4]",
+  success: "bg-success",
+  error: "bg-danger",
+  info: "bg-info",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={toast.id}
             className={`pointer-events-auto flex items-start gap-2.5 border px-3.5 py-3 text-sm shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] ${TONE_CLASS[toast.tone]}`}
           >
-            <span aria-hidden="true" className={`mt-1.5 h-1.5 w-1.5 shrink-0 ${DOT_CLASS[toast.tone]}`} />
+            <span aria-hidden="true" className={`theme-dark mt-1.5 h-1.5 w-1.5 shrink-0 ${DOT_CLASS[toast.tone]}`} />
             <p className="min-w-0 flex-1 text-[13px] leading-snug">{toast.message}</p>
             <button
               type="button"

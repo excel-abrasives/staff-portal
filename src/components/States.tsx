@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { apiErrorMessage, isApiErrorStatus } from "../lib/api";
 import { Button } from "./Button";
 import { buttonClass } from "./buttonStyles";
+import { GlassCard } from "./GlassCard";
 import { AlertIcon } from "./Icons";
 
 export function LoadingSkeleton({ label = "Loading…" }: { label?: string }) {
@@ -71,7 +72,7 @@ export function QueryErrorState({
 
 export function ForbiddenState({ permission, homePath }: { permission: string; homePath?: string | null }) {
   return (
-    <div className="mx-auto max-w-lg rounded-none border border-border bg-surface p-6 text-center">
+    <GlassCard as="div" padding="lg" className="mx-auto max-w-lg text-center">
       <div
         aria-hidden="true"
         className="mx-auto mb-3 flex h-10 w-10 items-center justify-center border border-danger/30 bg-danger-soft text-danger"
@@ -91,7 +92,7 @@ export function ForbiddenState({ permission, homePath }: { permission: string; h
           </Link>
         </div>
       ) : null}
-    </div>
+    </GlassCard>
   );
 }
 

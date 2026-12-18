@@ -124,9 +124,55 @@ export function apiFieldErrors(err: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(err.details)) {
     if (typeof value === "string") out[key] = value;
-    else if (value !== null && value !== undefined) out[key] = String(value);
+    else if (typeof value === "number" && Number.isFinite(value)) out[key] = String(value);
+    else if (typeof value === "boolean") out[key] = String(value);
+    else if (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string")) {
+      out[key] = value.join(", ");
+    }
   }
   return out;
+}
+
+interface ParseFieldErrorsOptions {
+  fixHint?: string | ((err: unknown) => string);
+}
+
+/**
+ * Map API field errors to form fields. With `knownFields`, dotted keys map to
+ * their root field; unknown keys are collected into an actionable form error.
+ * Without `knownFields`, dotted keys are kept as-is (e.g. settings groups).
+ */
+export function parseFieldErrors(
+  err: unknown,
+  knownFields?: ReadonlySet<string>,
+  opts?: ParseFieldErrorsOptions,
+): { fieldErrors: Record<string, string>; formError: string | null } {
+  const details = apiFieldErrors(err);
+  const fieldErrors: Record<string, string> = {};
+  const other: string[] = [];
+  for (const [key, message] of Object.entries(details)) {
+    if (!knownFields) {
+      if (key === "_root") other.push(message);
+      else fieldErrors[key] = message;
+      continue;
+    }
+    const root = key.split(".")[0] ?? key;
+    if (knownFields.has(root)) {
+      fieldErrors[root] = key === root ? message : `${key}: ${message}`;
+    } else {
+      other.push(key === "_root" ? message : `${key}: ${message}`);
+    }
+  }
+
+  let formError: string | null = null;
+  if (other.length > 0) {
+    formError = `${apiErrorMessage(err)} — ${other.join("; ")}`;
+  } else if (Object.keys(fieldErrors).length === 0) {
+    formError = apiErrorMessage(err);
+  } else if (opts?.fixHint) {
+    formError = typeof opts.fixHint === "function" ? opts.fixHint(err) : opts.fixHint;
+  }
+  return { fieldErrors, formError };
 }
 
 export function isApiErrorStatus(err: unknown, status: number): boolean {

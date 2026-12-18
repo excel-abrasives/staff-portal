@@ -26,7 +26,7 @@ export function Drawer({ open, onClose, title, children, footer, width = "lg" }:
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-ink/65"
+      className="fixed inset-0 z-40 flex justify-end bg-ink/55 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -37,7 +37,7 @@ export function Drawer({ open, onClose, title, children, footer, width = "lg" }:
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex h-full w-full flex-col border-l border-border bg-surface text-ink shadow-[-24px_0_48px_-24px_rgba(14,15,19,0.45)] focus:outline-none ${WIDTH_CLASS[width]}`}
+        className={`flex h-full w-full flex-col rounded-l-[24px] border-l border-white/70 bg-white/75 text-ink shadow-[-24px_0_48px_-24px_rgba(14,15,19,0.45),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-[1.4] focus:outline-none ${WIDTH_CLASS[width]}`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
           <h2 id={titleId} className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">

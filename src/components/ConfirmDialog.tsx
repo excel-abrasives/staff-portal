@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "./Button";
+import { ErrorBanner } from "./ErrorBanner";
 import { inputClass } from "./FormField";
 import { TrashIcon } from "./Icons";
 import { Modal } from "./Modal";
@@ -95,9 +96,7 @@ function ConfirmDialogBody({
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-3 border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
+        <ErrorBanner className="mt-3">{error}</ErrorBanner>
       ) : null}
     </Modal>
   );

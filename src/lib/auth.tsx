@@ -11,7 +11,7 @@ interface AuthContextValue {
   isError: boolean;
   errorMessage: string | null;
   retry: () => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<Session>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   hasPermission: (flag: string) => boolean;
@@ -52,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiPost<Session>("/auth/login", { email, password });
       const me = await apiGet<Session>("/auth/me");
       queryClient.setQueryData(["me"], me);
+      return me;
     },
     [queryClient],
   );

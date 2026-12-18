@@ -27,7 +27,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/65 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-4 backdrop-blur-[2px] sm:items-center"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -38,7 +38,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`max-h-[90vh] w-full ${maxWidthClass} overflow-y-auto rounded-none border border-border bg-surface text-ink shadow-[0_24px_60px_-24px_rgba(14,15,19,0.55)] focus:outline-none`}
+        className={`max-h-[90vh] w-full ${maxWidthClass} overflow-y-auto rounded-[20px] border border-white/70 bg-white/75 text-ink shadow-[0_24px_60px_-24px_rgba(14,15,19,0.45),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-[1.4] focus:outline-none`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
           <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.01em] text-ink">

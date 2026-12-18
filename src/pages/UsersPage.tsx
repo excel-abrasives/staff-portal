@@ -1,15 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiErrorMessage, apiFieldErrors, apiGet, apiPatch, apiPost, ApiError } from "../lib/api";
+import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, ApiError, parseFieldErrors } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatIST, nullIfBlank } from "../lib/format";
-import { ALL_PERMISSIONS, PERMISSION_LABELS, ROLES } from "../lib/permissions";
+import { ALL_PERMISSIONS, ROLES, permissionLabel } from "../lib/permissions";
+import { useConfirmAction } from "../lib/useConfirmAction";
 import type { Paged, User } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
-import { Drawer } from "../components/Drawer";
+import { FieldError } from "../components/ErrorBanner";
+import { FormDrawer } from "../components/FormDrawer";
+import { GlassCard } from "../components/GlassCard";
 import { CheckboxField, FormField, IconInput, inputClass, selectClass } from "../components/FormField";
 import { BanIcon, CheckIcon, KeyIcon, MailIcon, PhoneIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
@@ -44,24 +47,11 @@ function blockingRecordsSummary(err: unknown): string | null {
 
 export function UsersPage() {
   const queryClient = useQueryClient();
-  const toast = useToast();
   const { user: currentUser } = useAuth();
 
   const [drawer, setDrawer] = useState<{ mode: "create" } | { mode: "edit"; user: User } | null>(null);
   const [tempPassword, setTempPassword] = useState<{ label: string; password: string } | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
-
-  const [resetTarget, setResetTarget] = useState<User | null>(null);
-  const [resetError, setResetError] = useState<string | null>(null);
-  const [resetting, setResetting] = useState(false);
-
-  const [toggleTarget, setToggleTarget] = useState<{ user: User; nextActive: boolean } | null>(null);
-  const [toggleError, setToggleError] = useState<string | null>(null);
-  const [toggling, setToggling] = useState(false);
-
-  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const query = useQuery({
     queryKey: ["users"],
@@ -85,58 +75,37 @@ export function UsersPage() {
     }
   };
 
-  const confirmReset = async () => {
-    if (!resetTarget) return;
-    setResetting(true);
-    setResetError(null);
-    try {
-      const result = await apiPost<{ temporaryPassword: string }>(`/users/${resetTarget.id}/reset-password`);
-      showTempPassword(
-        `${resetTarget.name}${resetTarget.email ? ` (${resetTarget.email})` : ""}`,
-        result.temporaryPassword,
-      );
+  const resetPassword = useConfirmAction<User, { temporaryPassword: string }>({
+    action: async (user) => {
+      const result = await apiPost<{ temporaryPassword: string }>(`/users/${user.id}/reset-password`);
       await queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.show("Password reset — copy the temporary password now");
-      setResetTarget(null);
-    } catch (err) {
-      setResetError(apiErrorMessage(err));
-    } finally {
-      setResetting(false);
-    }
-  };
+      return result;
+    },
+    successMessage: "Password reset — copy the temporary password now",
+    onSuccess: (result, user) => {
+      showTempPassword(`${user.name}${user.email ? ` (${user.email})` : ""}`, result.temporaryPassword);
+    },
+  });
 
-  const confirmToggle = async () => {
-    if (!toggleTarget) return;
-    setToggling(true);
-    setToggleError(null);
-    try {
-      await apiPatch<User>(`/users/${toggleTarget.user.id}`, { isActive: toggleTarget.nextActive });
+  const toggleUser = useConfirmAction<{ user: User; nextActive: boolean }>({
+    action: async ({ user, nextActive }) => {
+      await apiPatch<User>(`/users/${user.id}`, { isActive: nextActive });
       await queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.show(toggleTarget.nextActive ? "User reactivated" : "User deactivated");
-      setToggleTarget(null);
-    } catch (err) {
-      setToggleError(apiErrorMessage(err));
-    } finally {
-      setToggling(false);
-    }
-  };
+    },
+    successMessage: ({ nextActive }) => (nextActive ? "User reactivated" : "User deactivated"),
+  });
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await apiDelete(`/users/${deleteTarget.id}`);
+  const deleteUser = useConfirmAction<User>({
+    action: async (user) => {
+      await apiDelete(`/users/${user.id}`);
       await queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.show("User deleted");
-      setDeleteTarget(null);
-    } catch (err) {
+    },
+    successMessage: "User deleted",
+    formatError: (err) => {
       const summary = blockingRecordsSummary(err);
-      setDeleteError(summary ? `${apiErrorMessage(err)} — ${summary}` : apiErrorMessage(err));
-    } finally {
-      setDeleting(false);
-    }
-  };
+      return summary ? `${apiErrorMessage(err)} — ${summary}` : apiErrorMessage(err);
+    },
+  });
 
   const columns: Column<User>[] = [
     {
@@ -180,7 +149,7 @@ export function UsersPage() {
       cell: (user) => (
         <span
           className="whitespace-nowrap font-mono text-xs tabular-nums"
-          title={user.permissions.map((flag) => PERMISSION_LABELS[flag] ?? flag).join("\n")}
+          title={user.permissions.map((flag) => permissionLabel(flag)).join("\n")}
         >
           {user.permissions.length} / {ALL_PERMISSIONS.length}
         </span>
@@ -204,10 +173,7 @@ export function UsersPage() {
               variant="secondary"
               size="sm"
               icon={<KeyIcon className="h-3.5 w-3.5 shrink-0" />}
-              onClick={() => {
-                setResetError(null);
-                setResetTarget(user);
-              }}
+              onClick={() => resetPassword.request(user)}
             >
               Reset password
             </Button>
@@ -219,10 +185,7 @@ export function UsersPage() {
                 icon={<BanIcon className="h-3.5 w-3.5 shrink-0" />}
                 disabled={isSelf}
                 disabledReason={isSelf ? "You cannot deactivate your own account" : undefined}
-                onClick={() => {
-                  setToggleError(null);
-                  setToggleTarget({ user, nextActive: false });
-                }}
+                onClick={() => toggleUser.request({ user, nextActive: false })}
               >
                 Deactivate
               </Button>
@@ -231,10 +194,7 @@ export function UsersPage() {
                 variant="secondary"
                 size="sm"
                 icon={<CheckIcon className="h-3.5 w-3.5 shrink-0" />}
-                onClick={() => {
-                  setToggleError(null);
-                  setToggleTarget({ user, nextActive: true });
-                }}
+                onClick={() => toggleUser.request({ user, nextActive: true })}
               >
                 Reactivate
               </Button>
@@ -246,10 +206,7 @@ export function UsersPage() {
               icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
               disabled={user.isActive}
               disabledReason={user.isActive ? "Deactivate the user before deleting" : undefined}
-              onClick={() => {
-                setDeleteError(null);
-                setDeleteTarget(user);
-              }}
+              onClick={() => deleteUser.request(user)}
             >
               Delete
             </Button>
@@ -296,9 +253,7 @@ export function UsersPage() {
               {copyState === "copied" ? "Copied" : "Copy password"}
             </Button>
             {copyState === "error" ? (
-              <span role="alert" className="text-xs font-medium text-danger">
-                Copy failed — select the password and copy it manually.
-              </span>
+              <FieldError>Copy failed — select the password and copy it manually.</FieldError>
             ) : null}
           </div>
         </div>
@@ -361,70 +316,61 @@ export function UsersPage() {
       ) : null}
 
       <ConfirmDialog
-        open={resetTarget !== null}
-        title={`Reset password for "${resetTarget?.name ?? ""}"?`}
-        message={`A new temporary password will be generated and shown once. ${resetTarget?.name ?? "This user"}'s current password stops working and all of their signed-in sessions are revoked.`}
+        open={resetPassword.target !== null}
+        title={`Reset password for "${resetPassword.target?.name ?? ""}"?`}
+        message={`A new temporary password will be generated and shown once. ${resetPassword.target?.name ?? "This user"}'s current password stops working and all of their signed-in sessions are revoked.`}
         confirmLabel="Reset password"
         confirmText="RESET"
         tone="primary"
         confirmIcon={<KeyIcon className="h-4 w-4 shrink-0" />}
-        loading={resetting}
-        error={resetError}
-        onCancel={() => {
-          setResetTarget(null);
-          setResetError(null);
-        }}
-        onConfirm={() => void confirmReset()}
+        loading={resetPassword.loading}
+        error={resetPassword.error}
+        onCancel={resetPassword.cancel}
+        onConfirm={() => void resetPassword.confirm()}
       />
 
       <ConfirmDialog
-        open={toggleTarget !== null}
+        open={toggleUser.target !== null}
         title={
-          toggleTarget
-            ? toggleTarget.nextActive
-              ? `Reactivate "${toggleTarget.user.name}"?`
-              : `Deactivate "${toggleTarget.user.name}"?`
+          toggleUser.target
+            ? toggleUser.target.nextActive
+              ? `Reactivate "${toggleUser.target.user.name}"?`
+              : `Deactivate "${toggleUser.target.user.name}"?`
             : ""
         }
         message={
-          toggleTarget
-            ? toggleTarget.nextActive
+          toggleUser.target
+            ? toggleUser.target.nextActive
               ? "The user will be able to sign in again with their existing password."
               : "The user will be blocked from signing in and all of their sessions are revoked immediately."
             : ""
         }
-        confirmLabel={toggleTarget?.nextActive ? "Reactivate" : "Deactivate"}
-        confirmText={toggleTarget && !toggleTarget.nextActive ? "DEACTIVATE" : undefined}
+        confirmLabel={toggleUser.target?.nextActive ? "Reactivate" : "Deactivate"}
+        confirmText={toggleUser.target && !toggleUser.target.nextActive ? "DEACTIVATE" : undefined}
         confirmIcon={
-          toggleTarget?.nextActive ? (
+          toggleUser.target?.nextActive ? (
             <CheckIcon className="h-4 w-4 shrink-0" />
           ) : (
             <BanIcon className="h-4 w-4 shrink-0" />
           )
         }
-        loading={toggling}
-        error={toggleError}
-        onCancel={() => {
-          setToggleTarget(null);
-          setToggleError(null);
-        }}
-        onConfirm={() => void confirmToggle()}
+        loading={toggleUser.loading}
+        error={toggleUser.error}
+        onCancel={toggleUser.cancel}
+        onConfirm={() => void toggleUser.confirm()}
       />
 
       <ConfirmDialog
-        open={deleteTarget !== null}
-        title={`Delete user "${deleteTarget?.name ?? ""}"?`}
-        message={`This permanently deletes the account "${deleteTarget?.name ?? ""}", including its sessions, devices, notifications and tokens. This cannot be undone. Users with business records (customers, PIs, payments, visits, etc.) cannot be deleted and must stay deactivated instead.`}
+        open={deleteUser.target !== null}
+        title={`Delete user "${deleteUser.target?.name ?? ""}"?`}
+        message={`This permanently deletes the account "${deleteUser.target?.name ?? ""}", including its sessions, devices, notifications and tokens. This cannot be undone. Users with business records (customers, PIs, payments, visits, etc.) cannot be deleted and must stay deactivated instead.`}
         confirmLabel="Delete user"
         confirmText="DELETE"
         tone="danger"
-        loading={deleting}
-        error={deleteError}
-        onCancel={() => {
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={() => void confirmDelete()}
+        loading={deleteUser.loading}
+        error={deleteUser.error}
+        onCancel={deleteUser.cancel}
+        onConfirm={() => void deleteUser.confirm()}
       />
     </div>
   );
@@ -496,135 +442,103 @@ function UserDrawer({
         onCreated(created);
       }
     } catch (err) {
-      const details = apiFieldErrors(err);
-      const mapped: Record<string, string> = {};
-      const other: string[] = [];
-      for (const [key, message] of Object.entries(details)) {
-        const root = key.split(".")[0] ?? key;
-        if (KNOWN_FIELDS.has(root)) mapped[root] = message;
-        else other.push(`${key}: ${message}`);
-      }
-      setFieldErrors(mapped);
-      if (other.length > 0 || Object.keys(mapped).length === 0) {
-        setFormError(other.length > 0 ? `${apiErrorMessage(err)} — ${other.join("; ")}` : apiErrorMessage(err));
-      } else {
-        setFormError(apiErrorMessage(err));
-      }
+      const parsed = parseFieldErrors(err, KNOWN_FIELDS);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Drawer
-      open
-      onClose={() => {
-        if (!saving) onClose();
-      }}
-      width="lg"
+    <FormDrawer
       title={user ? `Edit user: ${user.name}` : "New user"}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="user-form"
-            loading={saving}
-            icon={user ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
-          >
-            {user ? "Save user" : "Create user"}
-          </Button>
-        </>
-      }
+      onClose={onClose}
+      formId="user-form"
+      onSubmit={handleSubmit}
+      saving={saving}
+      formError={formError}
+      width="lg"
+      submitLabel={user ? "Save user" : "Create user"}
+      submitIcon={user ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
     >
-      <form id="user-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
-        {formError ? (
-          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
-            {formError}
-          </p>
-        ) : null}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Name" htmlFor="user-name" required error={fieldErrors.name}>
-            <input id="user-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
-          </FormField>
-          <FormField label="Role" htmlFor="user-role" required error={fieldErrors.role}>
-            <select id="user-role" value={role} onChange={(event) => setRole(event.target.value)} className={selectClass}>
-              {ROLES.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Email" htmlFor="user-email" hint="Required for portal sign-in." error={fieldErrors.email}>
-            <IconInput
-              id="user-email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              icon={<MailIcon className="h-4 w-4" />}
-            />
-          </FormField>
-          <FormField label="Phone" htmlFor="user-phone" hint="Required for Android app sign-in." error={fieldErrors.phone}>
-            <IconInput
-              id="user-phone"
-              type="tel"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              icon={<PhoneIcon className="h-4 w-4" />}
-            />
-          </FormField>
-        </div>
-
-        <div className="mt-2">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-ink">Permissions</span>
-            <span className="text-xs text-muted">
-              {isAdminRole ? `All ${ALL_PERMISSIONS.length} (ADMIN)` : `${permissions.length} selected`}
-            </span>
-          </div>
-          {fieldErrors.permissions ? (
-            <p role="alert" className="mb-1 text-xs font-medium text-danger">
-              {fieldErrors.permissions}
-            </p>
-          ) : null}
-          {isAdminRole ? (
-            <p className="mb-2 border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
-              ADMIN users always have every permission flag. The API returns the full effective list.
-            </p>
-          ) : null}
-          <div className="flex flex-col gap-2.5 border border-border bg-surface-2/40 p-3">
-            {ALL_PERMISSIONS.map((flag) => (
-              <CheckboxField
-                key={flag}
-                label={
-                  <span>
-                    <span className="font-mono text-xs text-ink">{flag}</span>
-                    <span className="block text-xs text-muted">{PERMISSION_LABELS[flag]}</span>
-                  </span>
-                }
-                checked={isAdminRole ? true : permissions.includes(flag)}
-                disabled={isAdminRole}
-                onChange={(checked) => togglePermission(flag, checked)}
-              />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Name" htmlFor="user-name" required error={fieldErrors.name}>
+          <input id="user-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
+        </FormField>
+        <FormField label="Role" htmlFor="user-role" required error={fieldErrors.role}>
+          <select id="user-role" value={role} onChange={(event) => setRole(event.target.value)} className={selectClass}>
+            {ROLES.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
             ))}
-          </div>
-        </div>
+          </select>
+        </FormField>
+        <FormField label="Email" htmlFor="user-email" hint="Required for portal sign-in." error={fieldErrors.email}>
+          <IconInput
+            id="user-email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            icon={<MailIcon className="h-4 w-4" />}
+          />
+        </FormField>
+        <FormField label="Phone" htmlFor="user-phone" hint="Required for Android app sign-in." error={fieldErrors.phone}>
+          <IconInput
+            id="user-phone"
+            type="tel"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            icon={<PhoneIcon className="h-4 w-4" />}
+          />
+        </FormField>
+      </div>
 
-        <CheckboxField
-          label="Active"
-          hint="Inactive users cannot sign in; deactivating revokes their sessions."
-          checked={isActive}
-          onChange={setIsActive}
-        />
-        {!user ? (
-          <p className="text-xs text-muted">
-            A temporary password will be generated and shown once after the user is created.
+      <div className="mt-2">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-ink">Permissions</span>
+          <span className="text-xs text-muted">
+            {isAdminRole ? `All ${ALL_PERMISSIONS.length} (ADMIN)` : `${permissions.length} selected`}
+          </span>
+        </div>
+        {fieldErrors.permissions ? (
+          <FieldError className="mb-1">{fieldErrors.permissions}</FieldError>
+        ) : null}
+        {isAdminRole ? (
+          <p className="mb-2 border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
+            ADMIN users always have every permission flag. The API returns the full effective list.
           </p>
         ) : null}
-      </form>
-    </Drawer>
+        <GlassCard as="div" tone="subtle" padding="sm" className="flex flex-col gap-2.5">
+          {ALL_PERMISSIONS.map((flag) => (
+            <CheckboxField
+              key={flag}
+              label={
+                <span>
+                  <span className="font-mono text-xs text-ink">{flag}</span>
+                  <span className="block text-xs text-muted">{permissionLabel(flag)}</span>
+                </span>
+              }
+              checked={isAdminRole ? true : permissions.includes(flag)}
+              disabled={isAdminRole}
+              onChange={(checked) => togglePermission(flag, checked)}
+            />
+          ))}
+        </GlassCard>
+      </div>
+
+      <CheckboxField
+        label="Active"
+        hint="Inactive users cannot sign in; deactivating revokes their sessions."
+        checked={isActive}
+        onChange={setIsActive}
+      />
+      {!user ? (
+        <p className="text-xs text-muted">
+          A temporary password will be generated and shown once after the user is created.
+        </p>
+      ) : null}
+    </FormDrawer>
   );
 }

@@ -12,7 +12,6 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
-  loading?: boolean;
   empty: ReactNode;
   onRowClick?: (row: T) => void;
   /** Accessible name for clickable rows, e.g. "Edit category Abrasives". */
@@ -34,14 +33,13 @@ export function DataTable<T>({
   columns,
   rows,
   rowKey,
-  loading = false,
   empty,
   onRowClick,
   rowLabel,
   caption,
   minWidthClass = "min-w-[720px]",
 }: DataTableProps<T>) {
-  if (!loading && rows.length === 0) {
+  if (rows.length === 0) {
     return <div className="rounded-none border border-border bg-surface p-6">{empty}</div>;
   }
 
@@ -64,50 +62,40 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {loading
-              ? Array.from({ length: 5 }).map((_, rowIndex) => (
-                  <tr key={rowIndex} className="border-b border-border last:border-0">
-                    {columns.map((column) => (
-                      <td key={column.key} className="px-3.5 py-3">
-                        <div className="h-3.5 w-full max-w-[12rem] animate-pulse bg-surface-2" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              : rows.map((row) => (
-                  <tr
-                    key={rowKey(row)}
-                    tabIndex={onRowClick ? 0 : undefined}
-                    aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
-                    onClick={
-                      onRowClick
-                        ? (event) => {
-                            if (!isInteractiveChild(event.currentTarget, event.target)) onRowClick(row);
-                          }
-                        : undefined
-                    }
-                    onKeyDown={
-                      onRowClick
-                        ? (event) => {
-                            if (event.target !== event.currentTarget) return;
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              onRowClick(row);
-                            }
-                          }
-                        : undefined
-                    }
-                    className={`border-b border-border transition-colors duration-150 last:border-0 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus ${
-                      onRowClick ? "cursor-pointer hover:bg-surface-2" : "hover:bg-surface-2/60"
-                    }`}
-                  >
-                    {columns.map((column) => (
-                      <td key={column.key} className={`px-3.5 py-3 align-top ${column.className ?? ""}`}>
-                        {column.cell(row)}
-                      </td>
-                    ))}
-                  </tr>
+            {rows.map((row) => (
+              <tr
+                key={rowKey(row)}
+                tabIndex={onRowClick ? 0 : undefined}
+                aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                onClick={
+                  onRowClick
+                    ? (event) => {
+                        if (!isInteractiveChild(event.currentTarget, event.target)) onRowClick(row);
+                      }
+                    : undefined
+                }
+                onKeyDown={
+                  onRowClick
+                    ? (event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
+                className={`border-b border-border transition-colors duration-150 last:border-0 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus ${
+                  onRowClick ? "cursor-pointer hover:bg-surface-2" : "hover:bg-surface-2/60"
+                }`}
+              >
+                {columns.map((column) => (
+                  <td key={column.key} className={`px-3.5 py-3 align-top ${column.className ?? ""}`}>
+                    {column.cell(row)}
+                  </td>
                 ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

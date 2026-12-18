@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiErrorMessage, apiFieldErrors, apiGet, apiPatch, apiPost } from "../lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, parseFieldErrors } from "../lib/api";
 import { numberFromInput } from "../lib/format";
+import { useConfirmAction } from "../lib/useConfirmAction";
 import type { Category, Paged } from "../lib/types";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
-import { Drawer } from "../components/Drawer";
+import { FormDrawer } from "../components/FormDrawer";
 import { FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
 import { HashIcon, LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
@@ -17,11 +18,7 @@ const KNOWN_FIELDS = new Set(["slug", "name", "short", "blurb", "sortIndex"]);
 
 export function CategoriesPage() {
   const queryClient = useQueryClient();
-  const toast = useToast();
   const [drawer, setDrawer] = useState<{ mode: "create" } | { mode: "edit"; category: Category } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const query = useQuery({
     queryKey: ["admin-categories"],
@@ -34,23 +31,16 @@ export function CategoriesPage() {
     await queryClient.invalidateQueries({ queryKey: ["admin-categories"] });
     await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
     await queryClient.invalidateQueries({ queryKey: ["admin-product"] });
+    await queryClient.invalidateQueries({ queryKey: ["admin-industries-products"] });
   };
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await apiDelete(`/admin/categories/${deleteTarget.id}`);
+  const deleteCategory = useConfirmAction<Category>({
+    action: async (category) => {
+      await apiDelete(`/admin/categories/${category.id}`);
       await invalidate();
-      toast.show("Category deleted");
-      setDeleteTarget(null);
-    } catch (err) {
-      setDeleteError(apiErrorMessage(err));
-    } finally {
-      setDeleting(false);
-    }
-  };
+    },
+    successMessage: "Category deleted",
+  });
 
   const columns: Column<Category>[] = [
     {
@@ -88,10 +78,7 @@ export function CategoriesPage() {
           size="sm"
           className="text-danger"
           icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
-          onClick={() => {
-            setDeleteError(null);
-            setDeleteTarget(category);
-          }}
+          onClick={() => deleteCategory.request(category)}
         >
           Delete
         </Button>
@@ -160,18 +147,15 @@ export function CategoriesPage() {
       ) : null}
 
       <ConfirmDialog
-        open={deleteTarget !== null}
-        title={`Delete category "${deleteTarget?.name ?? ""}"?`}
+        open={deleteCategory.target !== null}
+        title={`Delete category "${deleteCategory.target?.name ?? ""}"?`}
         message="This permanently deletes the category. It can only be deleted when no products belong to it."
         confirmLabel="Delete category"
         confirmText="DELETE"
-        loading={deleting}
-        error={deleteError}
-        onCancel={() => {
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={() => void confirmDelete()}
+        loading={deleteCategory.loading}
+        error={deleteCategory.error}
+        onCancel={deleteCategory.cancel}
+        onConfirm={() => void deleteCategory.confirm()}
       />
     </div>
   );
@@ -220,91 +204,59 @@ function CategoryDrawer({
       }
       onSaved();
     } catch (err) {
-      const details = apiFieldErrors(err);
-      const mapped: Record<string, string> = {};
-      const other: string[] = [];
-      for (const [key, message] of Object.entries(details)) {
-        const root = key.split(".")[0] ?? key;
-        if (KNOWN_FIELDS.has(root)) mapped[root] = message;
-        else other.push(`${key}: ${message}`);
-      }
-      setFieldErrors(mapped);
-      if (other.length > 0 || Object.keys(mapped).length === 0) {
-        setFormError(other.length > 0 ? `${apiErrorMessage(err)} — ${other.join("; ")}` : apiErrorMessage(err));
-      }
+      const parsed = parseFieldErrors(err, KNOWN_FIELDS);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Drawer
-      open
-      onClose={() => {
-        if (!saving) onClose();
-      }}
+    <FormDrawer
       title={category ? "Edit category" : "New category"}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="category-form"
-            loading={saving}
-            icon={
-              category ? (
-                <SaveIcon className="h-4 w-4 shrink-0" />
-              ) : (
-                <PlusIcon className="h-4 w-4 shrink-0" />
-              )
-            }
-          >
-            {category ? "Save category" : "Create category"}
-          </Button>
-        </>
+      onClose={onClose}
+      formId="category-form"
+      onSubmit={handleSubmit}
+      saving={saving}
+      formError={formError}
+      submitLabel={category ? "Save category" : "Create category"}
+      submitIcon={
+        category ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />
       }
     >
-      <form id="category-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
-        {formError ? (
-          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
-            {formError}
+      <FormField label="Name" htmlFor="category-name" required error={fieldErrors.name}>
+        <input id="category-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
+      </FormField>
+      <FormField label="Slug" htmlFor="category-slug" required error={fieldErrors.slug}>
+        <IconInput
+          id="category-slug"
+          value={slug}
+          onChange={(event) => setSlug(event.target.value)}
+          icon={<LinkIcon className="h-4 w-4" />}
+        />
+        {slugChanged && category ? (
+          <p className="mt-1 text-xs font-medium text-warning">
+            Changing the slug creates a 301 redirect from /products?category={category.slug} to /products?category=
+            {slug.trim() || "…"}.
           </p>
         ) : null}
-        <FormField label="Name" htmlFor="category-name" required error={fieldErrors.name}>
-          <input id="category-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
-        </FormField>
-        <FormField label="Slug" htmlFor="category-slug" required error={fieldErrors.slug}>
-          <IconInput
-            id="category-slug"
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            icon={<LinkIcon className="h-4 w-4" />}
-          />
-          {slugChanged && category ? (
-            <p className="mt-1 text-xs font-medium text-warning">
-              Changing the slug creates a 301 redirect from /products?category={category.slug} to /products?category=
-              {slug.trim() || "…"}.
-            </p>
-          ) : null}
-        </FormField>
-        <FormField label="Short name" htmlFor="category-short" required error={fieldErrors.short}>
-          <input id="category-short" value={short} onChange={(event) => setShort(event.target.value)} className={inputClass} />
-        </FormField>
-        <FormField label="Blurb" htmlFor="category-blurb" required error={fieldErrors.blurb}>
-          <textarea id="category-blurb" value={blurb} onChange={(event) => setBlurb(event.target.value)} className={textareaClass} />
-        </FormField>
-        <FormField label="Sort index" htmlFor="category-sort" error={fieldErrors.sortIndex}>
-          <IconInput
-            id="category-sort"
-            type="number"
-            value={sortIndexText}
-            onChange={(event) => setSortIndexText(event.target.value)}
-            icon={<HashIcon className="h-4 w-4" />}
-          />
-        </FormField>
-      </form>
-    </Drawer>
+      </FormField>
+      <FormField label="Short name" htmlFor="category-short" required error={fieldErrors.short}>
+        <input id="category-short" value={short} onChange={(event) => setShort(event.target.value)} className={inputClass} />
+      </FormField>
+      <FormField label="Blurb" htmlFor="category-blurb" required error={fieldErrors.blurb}>
+        <textarea id="category-blurb" value={blurb} onChange={(event) => setBlurb(event.target.value)} className={textareaClass} />
+      </FormField>
+      <FormField label="Sort index" htmlFor="category-sort" error={fieldErrors.sortIndex}>
+        <IconInput
+          id="category-sort"
+          type="number"
+          value={sortIndexText}
+          onChange={(event) => setSortIndexText(event.target.value)}
+          icon={<HashIcon className="h-4 w-4" />}
+        />
+      </FormField>
+    </FormDrawer>
   );
 }

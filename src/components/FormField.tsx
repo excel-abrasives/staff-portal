@@ -1,10 +1,14 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { FieldError } from "./ErrorBanner";
 import { EyeIcon, EyeOffIcon, LockIcon } from "./Icons";
 
 export const inputClass =
   "w-full rounded-none border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted transition-colors duration-150 focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
 
 export const textareaClass = `${inputClass} min-h-24 resize-y`;
+
+export const fieldLabelClass =
+  "mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase";
 
 /** Icon-prefixed text input with a fixed 36px icon rail and matching left padding. */
 interface IconInputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -89,11 +93,7 @@ export function FormField({
       </label>
       {children}
       {hint ? <p className="text-xs leading-relaxed text-muted">{hint}</p> : null}
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
 }

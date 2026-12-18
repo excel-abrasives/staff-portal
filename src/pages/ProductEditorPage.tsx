@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiErrorMessage, apiFieldErrors, apiGet, apiPatch, apiPost } from "../lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, isApiErrorStatus, parseFieldErrors } from "../lib/api";
 import { formatIST, linesFromText, nullIfBlank, numberFromInput, textFromLines } from "../lib/format";
+import { useConfirmAction } from "../lib/useConfirmAction";
 import type {
   AdminProductDetail,
   Category,
@@ -15,7 +16,17 @@ import type {
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { FormField, CheckboxField, IconInput, inputClass, selectClass, textareaClass } from "../components/FormField";
+import { ErrorBanner, FieldError } from "../components/ErrorBanner";
+import { SectionCard } from "../components/GlassCard";
+import {
+  FormField,
+  CheckboxField,
+  IconInput,
+  fieldLabelClass,
+  inputClass,
+  selectClass,
+  textareaClass,
+} from "../components/FormField";
 import { HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
@@ -86,10 +97,14 @@ export function ProductEditorPage() {
   }
 
   const loadError = categoriesQuery.error ?? industriesQuery.error ?? (!isNew ? productQuery.error : null);
-  if (loadError && !(isNew === false && !productQuery.data && productQuery.error === null)) {
+  if (loadError) {
     // Product 404 gets its own message below; other load errors show retry.
-    const status = (loadError as { status?: number }).status;
-    if (!(status === 404 && !isNew)) {
+    const isProduct404 =
+      !isNew &&
+      isApiErrorStatus(productQuery.error, 404) &&
+      categoriesQuery.error == null &&
+      industriesQuery.error == null;
+    if (!isProduct404) {
       return (
         <div>
           <PageHeader title={isNew ? "New product" : "Edit product"} backTo={{ to: "/products", label: "Products" }} />
@@ -128,7 +143,7 @@ export function ProductEditorPage() {
 
   return (
     <ProductEditor
-      key={product ? `${product.id}:${product.updatedAt}` : "new"}
+      key={product ? product.id : "new"}
       product={product}
       categories={categories}
       industries={industries}
@@ -185,16 +200,30 @@ function ProductEditor({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
   const [variantDrawer, setVariantDrawer] = useState<
     { mode: "new" } | { mode: "edit"; variantId: string } | null
   >(null);
-  const [variantToDelete, setVariantToDelete] = useState<Variant | null>(null);
-  const [variantDeleteError, setVariantDeleteError] = useState<string | null>(null);
-  const [deletingVariant, setDeletingVariant] = useState(false);
+
+  const deleteVariant = useConfirmAction<Variant>({
+    action: async (variant) => {
+      await apiDelete(`/admin/variants/${variant.id}`);
+      if (product) await queryClient.invalidateQueries({ queryKey: ["admin-product", product.id] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    },
+    successMessage: "Variant deleted",
+  });
+
+  const deleteProduct = useConfirmAction<AdminProductDetail>({
+    action: async (target) => {
+      await apiDelete(`/admin/products/${target.id}`);
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-industries"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-industries-products"] });
+      queryClient.removeQueries({ queryKey: ["admin-product", target.id] });
+    },
+    successMessage: "Product deleted",
+    onSuccess: () => navigate("/products", { replace: true }),
+  });
 
   const slugChanged = product !== null && slug.trim() !== product.slug;
   const noCategories = categories.length === 0;
@@ -247,6 +276,7 @@ function ProductEditor({
         queryClient.setQueryData(["admin-product", product.id], updated);
         await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
         await queryClient.invalidateQueries({ queryKey: ["admin-industries"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-industries-products"] });
         await queryClient.invalidateQueries({ queryKey: ["admin-product", product.id] });
         toast.show("Product saved");
       } else {
@@ -254,59 +284,16 @@ function ProductEditor({
         queryClient.setQueryData(["admin-product", created.id], created);
         await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
         await queryClient.invalidateQueries({ queryKey: ["admin-industries"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-industries-products"] });
         toast.show("Product created — add variants below");
         navigate(`/products/${created.id}`, { replace: true });
       }
     } catch (err) {
-      const details = apiFieldErrors(err);
-      const mapped: Record<string, string> = {};
-      const other: string[] = [];
-      for (const [key, message] of Object.entries(details)) {
-        const root = key.split(".")[0] ?? key;
-        if (KNOWN_FIELDS.has(root)) mapped[root] = key === root ? message : `${key}: ${message}`;
-        else other.push(`${key === "_root" ? "" : `${key}: `}${message}`);
-      }
-      setFieldErrors(mapped);
-      if (other.length > 0 || Object.keys(mapped).length === 0) {
-        const base = apiErrorMessage(err);
-        setSummaryError(other.length > 0 ? `${base} — ${other.join("; ")}` : base);
-      } else {
-        setSummaryError("Please fix the highlighted fields.");
-      }
+      const parsed = parseFieldErrors(err, KNOWN_FIELDS, { fixHint: "Please fix the highlighted fields." });
+      setFieldErrors(parsed.fieldErrors);
+      setSummaryError(parsed.formError);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const confirmDeleteProduct = async () => {
-    if (!product) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await apiDelete(`/admin/products/${product.id}`);
-      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
-      await queryClient.invalidateQueries({ queryKey: ["admin-industries"] });
-      toast.show("Product deleted");
-      navigate("/products", { replace: true });
-    } catch (err) {
-      setDeleteError(apiErrorMessage(err));
-      setDeleting(false);
-    }
-  };
-
-  const confirmDeleteVariant = async () => {
-    if (!product || !variantToDelete) return;
-    setDeletingVariant(true);
-    setVariantDeleteError(null);
-    try {
-      await apiDelete(`/admin/variants/${variantToDelete.id}`);
-      await queryClient.invalidateQueries({ queryKey: ["admin-product", product.id] });
-      toast.show("Variant deleted");
-      setVariantToDelete(null);
-    } catch (err) {
-      setVariantDeleteError(apiErrorMessage(err));
-    } finally {
-      setDeletingVariant(false);
     }
   };
 
@@ -339,8 +326,7 @@ function ProductEditor({
                 className="border-danger/30 text-danger"
                 icon={<TrashIcon className="h-4 w-4 shrink-0" />}
                 onClick={() => {
-                  setDeleteError(null);
-                  setDeleteOpen(true);
+                  if (product) deleteProduct.request(product);
                 }}
               >
                 Delete product
@@ -370,15 +356,10 @@ function ProductEditor({
         </div>
       ) : null}
 
-      {summaryError ? (
-        <div role="alert" className="mb-4 border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
-          {summaryError}
-        </div>
-      ) : null}
+      {summaryError ? <ErrorBanner className="mb-4 px-3.5 py-2.5">{summaryError}</ErrorBanner> : null}
 
       <form id="product-form" onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-        <section className="border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Basics</h2>
+        <SectionCard title="Basics">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Name" htmlFor="product-name" required error={fieldErrors.name}>
               <input
@@ -453,10 +434,9 @@ function ProductEditor({
               />
             </div>
           </div>
-        </section>
+        </SectionCard>
 
-        <section className="border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Content</h2>
+        <SectionCard title="Content">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               label="Intro"
@@ -510,11 +490,7 @@ function ProductEditor({
                   Add fact
                 </Button>
               </div>
-              {fieldErrors.facts ? (
-                <p role="alert" className="mb-1 text-xs font-medium text-danger">
-                  {fieldErrors.facts}
-                </p>
-              ) : null}
+              {fieldErrors.facts ? <FieldError className="mb-1">{fieldErrors.facts}</FieldError> : null}
               {facts.length === 0 ? (
                 <p className="text-xs text-muted">No facts yet. Facts appear as short label/value pairs.</p>
               ) : (
@@ -522,7 +498,7 @@ function ProductEditor({
                   {facts.map((fact, index) => (
                     <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
                       <div>
-                        <label htmlFor={`fact-label-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                        <label htmlFor={`fact-label-${index}`} className={fieldLabelClass}>
                           Label
                         </label>
                         <input
@@ -539,7 +515,7 @@ function ProductEditor({
                         />
                       </div>
                       <div>
-                        <label htmlFor={`fact-value-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                        <label htmlFor={`fact-value-${index}`} className={fieldLabelClass}>
                           Value
                         </label>
                         <input
@@ -578,10 +554,9 @@ function ProductEditor({
               />
             </FormField>
           </div>
-        </section>
+        </SectionCard>
 
-        <section className="border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Images</h2>
+        <SectionCard title="Images">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Main image" htmlFor="product-image" required className="sm:col-span-2" error={fieldErrors.image}>
               <div className="flex flex-wrap items-start gap-3">
@@ -641,11 +616,7 @@ function ProductEditor({
                 Add gallery image
               </Button>
             </div>
-            {fieldErrors.images ? (
-              <p role="alert" className="mb-2 text-xs font-medium text-danger">
-                {fieldErrors.images}
-              </p>
-            ) : null}
+            {fieldErrors.images ? <FieldError className="mb-2">{fieldErrors.images}</FieldError> : null}
             {images.length === 0 ? (
               <p className="text-xs text-muted">No gallery images yet.</p>
             ) : (
@@ -654,7 +625,7 @@ function ProductEditor({
                   <div key={index} className="grid gap-2 py-3 sm:grid-cols-[auto_1fr_1fr_5rem_auto] sm:items-start">
                     <ImagePreview url={item.url} alt={item.alt} className="h-16 w-24" />
                     <div>
-                      <label htmlFor={`gallery-url-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                      <label htmlFor={`gallery-url-${index}`} className={fieldLabelClass}>
                         Image URL
                       </label>
                       <IconInput
@@ -683,7 +654,7 @@ function ProductEditor({
                       </div>
                     </div>
                     <div>
-                      <label htmlFor={`gallery-alt-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                      <label htmlFor={`gallery-alt-${index}`} className={fieldLabelClass}>
                         Alt text
                       </label>
                       <input
@@ -700,7 +671,7 @@ function ProductEditor({
                       />
                     </div>
                     <div>
-                      <label htmlFor={`gallery-sort-${index}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                      <label htmlFor={`gallery-sort-${index}`} className={fieldLabelClass}>
                         Sort
                       </label>
                       <IconInput
@@ -733,10 +704,9 @@ function ProductEditor({
               </div>
             )}
           </div>
-        </section>
+        </SectionCard>
 
-        <section className="border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-4 border-b border-border pb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">SEO</h2>
+        <SectionCard title="SEO">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="SEO title" htmlFor="product-seo-title" error={fieldErrors.seoTitle}>
               <input
@@ -755,41 +725,37 @@ function ProductEditor({
               />
             </FormField>
           </div>
-        </section>
+        </SectionCard>
 
-        <section className="border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-1 text-[15px] font-semibold tracking-[-0.01em] text-ink">Industries</h2>
-          <p className="mb-3 text-xs text-muted">Choose the industries this product is linked to.</p>
-          {fieldErrors.industryIds ? (
-            <p role="alert" className="mb-2 text-xs font-medium text-danger">
-              {fieldErrors.industryIds}
-            </p>
-          ) : null}
-          {industries.length === 0 ? (
-            <p className="text-xs text-muted">No industries defined yet.</p>
-          ) : (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {industries.map((industry) => (
-                <CheckboxField
-                  key={industry.id}
-                  label={industry.name}
-                  hint={`/${industry.slug}`}
-                  checked={industryIds.includes(industry.id)}
-                  onChange={(checked) => toggleIndustry(industry.id, checked)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        <SectionCard title="Industries" description="Choose the industries this product is linked to." headerBorder={false}>
+          <div className="mt-3">
+            {fieldErrors.industryIds ? <FieldError className="mb-2">{fieldErrors.industryIds}</FieldError> : null}
+            {industries.length === 0 ? (
+              <p className="text-xs text-muted">No industries defined yet.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {industries.map((industry) => (
+                  <CheckboxField
+                    key={industry.id}
+                    label={industry.name}
+                    hint={`/${industry.slug}`}
+                    checked={industryIds.includes(industry.id)}
+                    onChange={(checked) => toggleIndustry(industry.id, checked)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </SectionCard>
       </form>
 
-      <section className="mt-5 border border-border bg-surface p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Variants</h2>
-            <p className="text-xs text-muted">Each variant can carry its own features, image, spec groups and spec tables.</p>
-          </div>
-          {product ? (
+      <SectionCard
+        title="Variants"
+        description="Each variant can carry its own features, image, spec groups and spec tables."
+        headerBorder={false}
+        className="mt-5"
+        action={
+          product ? (
             <Button
               variant="secondary"
               size="sm"
@@ -798,9 +764,10 @@ function ProductEditor({
             >
               Add variant
             </Button>
-          ) : null}
-        </div>
-
+          ) : null
+        }
+      >
+        <div className="mt-3">
         {!product ? (
           <p className="text-sm text-muted">Save the product first to add variants.</p>
         ) : product.variants.length === 0 ? (
@@ -841,10 +808,7 @@ function ProductEditor({
                     size="sm"
                     className="text-danger"
                     icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
-                    onClick={() => {
-                      setVariantDeleteError(null);
-                      setVariantToDelete(variant);
-                    }}
+                    onClick={() => deleteVariant.request(variant)}
                   >
                     Delete
                   </Button>
@@ -853,7 +817,8 @@ function ProductEditor({
             ))}
           </div>
         )}
-      </section>
+        </div>
+      </SectionCard>
 
       {product && variantDrawer ? (
         variantDrawer.mode === "new" ? (
@@ -877,31 +842,28 @@ function ProductEditor({
 
       {product ? (
         <ConfirmDialog
-          open={deleteOpen}
-          title={`Delete product "${product.name}"?`}
+          open={deleteProduct.target !== null}
+          title={`Delete product "${deleteProduct.target?.name ?? product.name}"?`}
           message="This permanently deletes the product, its variants, specs and gallery images. It cannot be deleted if proforma items reference it — hide it from the website instead."
           confirmLabel="Delete product"
           confirmText="DELETE"
-          loading={deleting}
-          error={deleteError}
-          onCancel={() => setDeleteOpen(false)}
-          onConfirm={() => void confirmDeleteProduct()}
+          loading={deleteProduct.loading}
+          error={deleteProduct.error}
+          onCancel={deleteProduct.cancel}
+          onConfirm={() => void deleteProduct.confirm()}
         />
       ) : null}
 
       <ConfirmDialog
-        open={variantToDelete !== null}
-        title={`Delete variant "${variantToDelete?.name ?? ""}"?`}
+        open={deleteVariant.target !== null}
+        title={`Delete variant "${deleteVariant.target?.name ?? ""}"?`}
         message="This removes the variant and its spec groups and tables. It cannot be deleted if proforma items reference it."
         confirmLabel="Delete variant"
         confirmText="DELETE"
-        loading={deletingVariant}
-        error={variantDeleteError}
-        onCancel={() => {
-          setVariantToDelete(null);
-          setVariantDeleteError(null);
-        }}
-        onConfirm={() => void confirmDeleteVariant()}
+        loading={deleteVariant.loading}
+        error={deleteVariant.error}
+        onCancel={deleteVariant.cancel}
+        onConfirm={() => void deleteVariant.confirm()}
       />
     </div>
   );

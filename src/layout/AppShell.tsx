@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { apiErrorMessage } from "../lib/api";
+import { useLogout } from "../lib/useLogout";
 import type { Session } from "../lib/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
+import { BrandLockup } from "../components/BrandLockup";
 import { Button } from "../components/Button";
-import { useToast } from "../components/Toast";
 import {
   AlertIcon,
   BoxIcon,
@@ -129,21 +129,11 @@ function Brand({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex items-center px-4 py-4">
       <Link to="/" onClick={onNavigate} className="group flex min-w-0 items-center gap-3">
-        <img
-          src="/brand/logo-chip.png"
-          alt=""
-          width={320}
-          height={320}
-          className="h-9 w-9 shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
+        <BrandLockup
+          size="sm"
+          subtitle="Staff Portal"
+          imageClassName="transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
         />
-        <span className="flex min-w-0 flex-col">
-          <span className="text-[13px] leading-none font-semibold tracking-[0.02em] whitespace-nowrap text-chalk">
-            EXCEL ABRASIVES
-          </span>
-          <span className="mt-1.5 font-mono text-[8px] leading-none tracking-[0.22em] text-mute uppercase">
-            Staff Portal
-          </span>
-        </span>
       </Link>
     </div>
   );
@@ -204,13 +194,11 @@ function AccountBlock({
 }
 
 export function AppShell() {
-  const { user, permissions, logout } = useAuth();
-  const toast = useToast();
+  const { user, permissions } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const { loggingOut, logout } = useLogout();
   const [navOpen, setNavOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   const [headerPresent, setHeaderPresent] = useState(false);
 
@@ -234,21 +222,6 @@ export function AppShell() {
     if (navOpen) setNavOpen(false);
   }
 
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch (err) {
-      toast.show(
-        `Could not sign out — you are still signed in. ${apiErrorMessage(err)} Try again.`,
-        "error",
-      );
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
   const openPasswordFromDrawer = () => {
     setNavOpen(false);
     setPasswordOpen(true);
@@ -257,7 +230,7 @@ export function AppShell() {
   const fallbackTitle = pageTitle(location.pathname);
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
+    <div className="portal-canvas bg-fixed min-h-screen text-ink">
       <aside className="theme-dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-sidebar lg:flex">
         <div className="shrink-0 border-b border-line">
           <Brand />
@@ -268,7 +241,7 @@ export function AppShell() {
             user={user}
             loggingOut={loggingOut}
             onChangePassword={() => setPasswordOpen(true)}
-            onLogout={() => void handleLogout()}
+            onLogout={() => void logout()}
           />
         ) : null}
       </aside>
@@ -305,7 +278,7 @@ export function AppShell() {
                 user={user}
                 loggingOut={loggingOut}
                 onChangePassword={openPasswordFromDrawer}
-                onLogout={() => void handleLogout()}
+                onLogout={() => void logout()}
               />
             ) : null}
           </aside>
@@ -313,7 +286,7 @@ export function AppShell() {
       ) : null}
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-60">
-        <header className="theme-dark sticky top-0 z-20 border-b border-line bg-topbar">
+        <header className="theme-dark sticky top-0 z-20 border-b border-line bg-topbar/90 backdrop-blur-xl backdrop-saturate-[1.4]">
           <div className="mx-auto flex min-h-20 w-full max-w-[1440px] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8 lg:py-4">
             <button
               type="button"

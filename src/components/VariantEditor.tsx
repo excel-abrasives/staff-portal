@@ -1,15 +1,29 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { apiErrorMessage, apiFieldErrors, apiPatch, apiPost, apiDelete } from "../lib/api";
+import { apiErrorMessage, apiPatch, apiPost, apiDelete, parseFieldErrors } from "../lib/api";
 import { linesFromText, nullIfBlank, numberFromInput, textFromLines } from "../lib/format";
+import { useConfirmAction } from "../lib/useConfirmAction";
 import type { ProductVariantInput, SpecGroup, SpecTable, Variant } from "../lib/types";
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { Drawer } from "./Drawer";
-import { FormField, IconInput, inputClass, textareaClass } from "./FormField";
+import { FieldError } from "./ErrorBanner";
+import { FormDrawer } from "./FormDrawer";
+import { GlassCard } from "./GlassCard";
+import { FormField, IconInput, fieldLabelClass, inputClass, textareaClass } from "./FormField";
 import { HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "./Icons";
 import { ImagePreview, ImageUploadButton } from "./ImageInput";
 import { useToast } from "./Toast";
+
+const VARIANT_KNOWN_FIELDS = new Set([
+  "variantKey",
+  "name",
+  "group",
+  "description",
+  "features",
+  "image",
+  "note",
+  "sortIndex",
+]);
 
 function parseColumns(text: string): string[] {
   return text
@@ -29,6 +43,7 @@ function useProductMutation(productId: string) {
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: ["admin-product", productId] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       toast.show(successMessage);
       return true;
     } catch (err) {
@@ -69,6 +84,7 @@ interface BuilderTable {
 // ---------------------------------------------------------------- existing spec group card
 
 function SpecGroupCard({ productId, group }: { productId: string; group: SpecGroup }) {
+  const queryClient = useQueryClient();
   const run = useProductMutation(productId);
   const groupId = group.id ?? "";
   const [title, setTitle] = useState(group.title ?? "");
@@ -86,14 +102,26 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
   const [savingGroup, setSavingGroup] = useState(false);
   const [addingRow, setAddingRow] = useState(false);
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
-  const [deleteGroupOpen, setDeleteGroupOpen] = useState(false);
-  const [deleteGroupError, setDeleteGroupError] = useState<string | null>(null);
-  const [deletingGroup, setDeletingGroup] = useState(false);
-  const [rowToDelete, setRowToDelete] = useState<{ id: string; label: string } | null>(null);
-  const [deleteRowError, setDeleteRowError] = useState<string | null>(null);
-  const [deletingRow, setDeletingRow] = useState(false);
 
   const groupLabel = group.title?.trim() || "Untitled group";
+
+  const deleteGroup = useConfirmAction<true>({
+    action: async () => {
+      await apiDelete(`/admin/spec-groups/${groupId}`);
+      await queryClient.invalidateQueries({ queryKey: ["admin-product", productId] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    },
+    successMessage: "Spec group deleted",
+  });
+
+  const deleteRow = useConfirmAction<{ id: string; label: string }>({
+    action: async (row) => {
+      await apiDelete(`/admin/spec-rows/${row.id}`);
+      await queryClient.invalidateQueries({ queryKey: ["admin-product", productId] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    },
+    successMessage: "Spec row deleted",
+  });
 
   const handleSaveGroup = async () => {
     setSavingGroup(true);
@@ -143,36 +171,11 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
     setSavingRowId(null);
   };
 
-  const confirmDeleteGroup = async () => {
-    setDeletingGroup(true);
-    setDeleteGroupError(null);
-    const ok = await run(
-      () => apiDelete(`/admin/spec-groups/${groupId}`),
-      "Spec group deleted",
-      setDeleteGroupError,
-    );
-    setDeletingGroup(false);
-    if (ok) setDeleteGroupOpen(false);
-  };
-
-  const confirmDeleteRow = async () => {
-    if (!rowToDelete) return;
-    setDeletingRow(true);
-    setDeleteRowError(null);
-    const ok = await run(
-      () => apiDelete(`/admin/spec-rows/${rowToDelete.id}`),
-      "Spec row deleted",
-      setDeleteRowError,
-    );
-    setDeletingRow(false);
-    if (ok) setRowToDelete(null);
-  };
-
   return (
-    <div className="border border-border bg-bg p-3">
+    <GlassCard as="div" tone="subtle" padding="sm">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[160px] flex-1">
-          <label htmlFor={`group-title-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`group-title-${groupId}`} className={fieldLabelClass}>
             Group title
           </label>
           <input
@@ -184,7 +187,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           />
         </div>
         <div className="w-24">
-          <label htmlFor={`group-sort-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`group-sort-${groupId}`} className={fieldLabelClass}>
             Sort index
           </label>
           <IconInput
@@ -209,10 +212,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           size="sm"
           className="text-danger"
           icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
-          onClick={() => {
-            setDeleteGroupError(null);
-            setDeleteGroupOpen(true);
-          }}
+          onClick={() => deleteGroup.request(true)}
         >
           Delete group
         </Button>
@@ -225,7 +225,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           rows.map((row, index) => (
             <div key={row.id} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_5rem_auto_auto] sm:items-end">
               <div>
-                <label htmlFor={`row-label-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                <label htmlFor={`row-label-${row.id}`} className={fieldLabelClass}>
                   Label
                 </label>
                 <input
@@ -242,7 +242,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 />
               </div>
               <div>
-                <label htmlFor={`row-value-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                <label htmlFor={`row-value-${row.id}`} className={fieldLabelClass}>
                   Value
                 </label>
                 <input
@@ -259,7 +259,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 />
               </div>
               <div>
-                <label htmlFor={`row-sort-${row.id}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                <label htmlFor={`row-sort-${row.id}`} className={fieldLabelClass}>
                   Sort
                 </label>
                 <IconInput
@@ -290,10 +290,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
                 size="sm"
                 className="text-danger"
                 icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
-                onClick={() => {
-                  setDeleteRowError(null);
-                  setRowToDelete({ id: row.id, label: row.label || "Untitled row" });
-                }}
+                onClick={() => deleteRow.request({ id: row.id, label: row.label || "Untitled row" })}
               >
                 Remove
               </Button>
@@ -304,7 +301,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
 
       <div className="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-[1fr_1.4fr_5rem_auto] sm:items-end">
         <div>
-          <label htmlFor={`new-row-label-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`new-row-label-${groupId}`} className={fieldLabelClass}>
             New row label
           </label>
           <input
@@ -315,7 +312,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           />
         </div>
         <div>
-          <label htmlFor={`new-row-value-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`new-row-value-${groupId}`} className={fieldLabelClass}>
             New row value
           </label>
           <input
@@ -326,7 +323,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           />
         </div>
         <div>
-          <label htmlFor={`new-row-sort-${groupId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`new-row-sort-${groupId}`} className={fieldLabelClass}>
             Sort
           </label>
           <IconInput
@@ -348,41 +345,38 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
           Add row
         </Button>
       </div>
-      {addRowError ? (
-        <p role="alert" className="mt-1 text-xs font-medium text-danger">
-          {addRowError}
-        </p>
-      ) : null}
+      {addRowError ? <FieldError className="mt-1">{addRowError}</FieldError> : null}
 
       <ConfirmDialog
-        open={deleteGroupOpen}
+        open={deleteGroup.target !== null}
         title={`Delete spec group "${groupLabel}"?`}
         message="The group and all of its rows will be removed from this variant."
         confirmLabel="Delete group"
         confirmText="DELETE"
-        loading={deletingGroup}
-        error={deleteGroupError}
-        onCancel={() => setDeleteGroupOpen(false)}
-        onConfirm={() => void confirmDeleteGroup()}
+        loading={deleteGroup.loading}
+        error={deleteGroup.error}
+        onCancel={deleteGroup.cancel}
+        onConfirm={() => void deleteGroup.confirm()}
       />
       <ConfirmDialog
-        open={rowToDelete !== null}
-        title={`Delete spec row "${rowToDelete?.label ?? ""}"?`}
+        open={deleteRow.target !== null}
+        title={`Delete spec row "${deleteRow.target?.label ?? ""}"?`}
         message="This row will be removed from the spec group."
         confirmLabel="Delete row"
         confirmText="DELETE"
-        loading={deletingRow}
-        error={deleteRowError}
-        onCancel={() => setRowToDelete(null)}
-        onConfirm={() => void confirmDeleteRow()}
+        loading={deleteRow.loading}
+        error={deleteRow.error}
+        onCancel={deleteRow.cancel}
+        onConfirm={() => void deleteRow.confirm()}
       />
-    </div>
+    </GlassCard>
   );
 }
 
 // ---------------------------------------------------------------- existing spec table card
 
 function SpecTableCard({ productId, table }: { productId: string; table: SpecTable }) {
+  const queryClient = useQueryClient();
   const run = useProductMutation(productId);
   const tableId = table.id ?? "";
   const [title, setTitle] = useState(table.title ?? "");
@@ -391,12 +385,18 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
   const [sortIndex, setSortIndex] = useState(String(table.sortIndex));
   const [rows, setRows] = useState<string[][]>(() => (table.rows ?? []).map((row) => [...row]));
   const [saving, setSaving] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const columns = parseColumns(columnsText);
   const tableLabel = table.title?.trim() || "Untitled table";
+
+  const deleteTable = useConfirmAction<true>({
+    action: async () => {
+      await apiDelete(`/admin/spec-tables/${tableId}`);
+      await queryClient.invalidateQueries({ queryKey: ["admin-product", productId] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    },
+    successMessage: "Spec table deleted",
+  });
 
   const updateCell = (rowIndex: number, columnIndex: number, value: string) => {
     setRows((previous) =>
@@ -423,19 +423,11 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
     setSaving(false);
   };
 
-  const confirmDelete = async () => {
-    setDeleting(true);
-    setDeleteError(null);
-    const ok = await run(() => apiDelete(`/admin/spec-tables/${tableId}`), "Spec table deleted", setDeleteError);
-    setDeleting(false);
-    if (ok) setDeleteOpen(false);
-  };
-
   return (
-    <div className="border border-border bg-bg p-3">
+    <GlassCard as="div" tone="subtle" padding="sm">
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem] sm:items-end">
         <div>
-          <label htmlFor={`table-title-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`table-title-${tableId}`} className={fieldLabelClass}>
             Table title
           </label>
           <input
@@ -447,7 +439,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           />
         </div>
         <div>
-          <label htmlFor={`table-sort-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`table-sort-${tableId}`} className={fieldLabelClass}>
             Sort index
           </label>
           <IconInput
@@ -461,7 +453,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <div>
-          <label htmlFor={`table-columns-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`table-columns-${tableId}`} className={fieldLabelClass}>
             Columns (comma-separated)
           </label>
           <input
@@ -473,7 +465,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           />
         </div>
         <div>
-          <label htmlFor={`table-note-${tableId}`} className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+          <label htmlFor={`table-note-${tableId}`} className={fieldLabelClass}>
             Note
           </label>
           <input
@@ -496,7 +488,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
               <div key={rowIndex} className="flex flex-wrap items-end gap-2">
                 <div className="grid flex-1 gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(7rem, 1fr))` }}>
                   {columns.map((column, columnIndex) => (
-                    <label key={columnIndex} className="flex min-w-0 flex-col gap-0.5 font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
+                    <label key={columnIndex} className={`flex min-w-0 flex-col gap-0.5 ${fieldLabelClass} mb-0`}>
                       <span className="truncate">{column}</span>
                       <input
                         value={row[columnIndex] ?? ""}
@@ -539,10 +531,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
           size="sm"
           className="text-danger"
           icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
-          onClick={() => {
-            setDeleteError(null);
-            setDeleteOpen(true);
-          }}
+          onClick={() => deleteTable.request(true)}
         >
           Delete table
         </Button>
@@ -558,17 +547,17 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
       </div>
 
       <ConfirmDialog
-        open={deleteOpen}
+        open={deleteTable.target !== null}
         title={`Delete spec table "${tableLabel}"?`}
         message="This table and all of its rows will be removed from this variant."
         confirmLabel="Delete table"
         confirmText="DELETE"
-        loading={deleting}
-        error={deleteError}
-        onCancel={() => setDeleteOpen(false)}
-        onConfirm={() => void confirmDelete()}
+        loading={deleteTable.loading}
+        error={deleteTable.error}
+        onCancel={deleteTable.cancel}
+        onConfirm={() => void deleteTable.confirm()}
       />
-    </div>
+    </GlassCard>
   );
 }
 
@@ -593,7 +582,7 @@ function BuilderTableEditor({
     });
   };
   return (
-    <div className="border border-border bg-bg p-3">
+    <GlassCard as="div" tone="subtle" padding="sm">
       <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
         <input
           aria-label="Table title"
@@ -683,7 +672,7 @@ function BuilderTableEditor({
           Remove table
         </Button>
       </div>
-    </div>
+    </GlassCard>
   );
 }
 
@@ -699,7 +688,7 @@ function BuilderGroupEditor({
   nextKey: () => number;
 }) {
   return (
-    <div className="border border-border bg-bg p-3">
+    <GlassCard as="div" tone="subtle" padding="sm">
       <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
         <input
           aria-label="Spec group title"
@@ -803,7 +792,7 @@ function BuilderGroupEditor({
           Remove group
         </Button>
       </div>
-    </div>
+    </GlassCard>
   );
 }
 
@@ -893,6 +882,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
         await apiPost<Variant>(`/admin/products/${productId}/variants`, payload);
         toast.show("Variant added");
         await queryClient.invalidateQueries({ queryKey: ["admin-product", productId] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
         onClose();
       } else {
         await apiPatch<Variant>(`/admin/variants/${variant.id}`, {
@@ -907,21 +897,12 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
         });
         toast.show("Variant saved");
         await queryClient.invalidateQueries({ queryKey: ["admin-product", productId] });
+        await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       }
     } catch (err) {
-      const details = apiFieldErrors(err);
-      const known = new Set(["variantKey", "name", "group", "description", "features", "image", "note", "sortIndex"]);
-      const mapped: Record<string, string> = {};
-      const other: string[] = [];
-      for (const [key, message] of Object.entries(details)) {
-        if (known.has(key)) mapped[key] = message;
-        else other.push(`${key}: ${message}`);
-      }
-      setFieldErrors(mapped);
-      const base = apiErrorMessage(err);
-      if (other.length > 0 || Object.keys(mapped).length === 0) {
-        setFormError(other.length > 0 ? `${base} — ${other.join("; ")}` : base);
-      }
+      const parsed = parseFieldErrors(err, VARIANT_KNOWN_FIELDS);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
     } finally {
       setSaving(false);
     }
@@ -967,35 +948,165 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
     }
   };
 
-  return (
-    <Drawer
-      open
-      onClose={onClose}
-      width="xl"
-      title={isNew ? "Add variant" : `Edit variant: ${variant.name}`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Close
-          </Button>
+  const afterForm = variant ? (
+    <div className="mt-6 flex flex-col gap-6 border-t border-border pt-5">
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">Spec groups</h3>
           <Button
-            type="submit"
-            form="variant-form"
-            loading={saving}
-            icon={
-              isNew ? (
-                <PlusIcon className="h-4 w-4 shrink-0" />
-              ) : (
-                <SaveIcon className="h-4 w-4 shrink-0" />
-              )
-            }
+            variant="secondary"
+            size="sm"
+            icon={addingGroup ? undefined : <PlusIcon className="h-4 w-4 shrink-0" />}
+            onClick={() => setAddingGroup((open) => !open)}
           >
-            {isNew ? "Add variant" : "Save variant"}
+            {addingGroup ? "Cancel" : "Add spec group"}
           </Button>
-        </>
+        </div>
+        {addingGroup ? (
+          <GlassCard as="div" tone="subtle" padding="sm" className="mb-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-[160px] flex-1">
+              <label htmlFor="new-group-title" className={fieldLabelClass}>
+                Title
+              </label>
+              <input
+                id="new-group-title"
+                value={newGroup.title}
+                onChange={(event) => setNewGroup({ ...newGroup, title: event.target.value })}
+                className={inputClass}
+              />
+            </div>
+            <div className="w-24">
+              <label htmlFor="new-group-sort" className={fieldLabelClass}>
+                Sort index
+              </label>
+              <IconInput
+                id="new-group-sort"
+                type="number"
+                value={newGroup.sortIndex}
+                onChange={(event) => setNewGroup({ ...newGroup, sortIndex: event.target.value })}
+                icon={<HashIcon className="h-4 w-4" />}
+              />
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={creatingGroup}
+              icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+              onClick={() => void handleCreateGroup()}
+            >
+              Create group
+            </Button>
+          </GlassCard>
+        ) : null}
+        {(variant.specGroups ?? []).length === 0 ? (
+          <p className="text-xs text-muted">No spec groups yet.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {(variant.specGroups ?? []).map((item) => (
+              <SpecGroupCard
+                key={`${item.id}:${JSON.stringify(item)}`}
+                productId={productId}
+                group={item}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">Spec tables</h3>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={addingTable ? undefined : <PlusIcon className="h-4 w-4 shrink-0" />}
+            onClick={() => setAddingTable((open) => !open)}
+          >
+            {addingTable ? "Cancel" : "Add spec table"}
+          </Button>
+        </div>
+        {addingTable ? (
+          <GlassCard as="div" tone="subtle" padding="sm" className="mb-3 flex flex-col gap-2">
+            <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
+              <input
+                aria-label="New table title"
+                placeholder="Title"
+                value={newTable.title}
+                onChange={(event) => setNewTable({ ...newTable, title: event.target.value })}
+                className={inputClass}
+              />
+              <IconInput
+                aria-label="New table sort index"
+                type="number"
+                placeholder="Sort"
+                value={newTable.sortIndex}
+                onChange={(event) => setNewTable({ ...newTable, sortIndex: event.target.value })}
+                icon={<HashIcon className="h-4 w-4" />}
+              />
+            </div>
+            <input
+              aria-label="New table columns, comma-separated"
+              placeholder="Columns (comma-separated)"
+              value={newTable.columnsText}
+              onChange={(event) => setNewTable({ ...newTable, columnsText: event.target.value })}
+              className={inputClass}
+            />
+            <input
+              aria-label="New table note"
+              placeholder="Note (optional)"
+              value={newTable.note}
+              onChange={(event) => setNewTable({ ...newTable, note: event.target.value })}
+              className={inputClass}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">Create the table, then add rows and edit cells.</p>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={creatingTable}
+                icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                onClick={() => void handleCreateTable()}
+              >
+                Create table
+              </Button>
+            </div>
+          </GlassCard>
+        ) : null}
+        {(variant.specTables ?? []).length === 0 ? (
+          <p className="text-xs text-muted">No spec tables yet.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {(variant.specTables ?? []).map((item) => (
+              <SpecTableCard
+                key={`${item.id}:${JSON.stringify(item)}`}
+                productId={productId}
+                table={item}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  ) : null;
+
+  return (
+    <FormDrawer
+      title={isNew ? "Add variant" : `Edit variant: ${variant.name}`}
+      onClose={onClose}
+      formId="variant-form"
+      onSubmit={handleSaveVariant}
+      saving={saving}
+      formError={formError}
+      errorClassName="sm:col-span-2"
+      width="xl"
+      cancelLabel="Close"
+      submitLabel={isNew ? "Add variant" : "Save variant"}
+      submitIcon={
+        isNew ? <PlusIcon className="h-4 w-4 shrink-0" /> : <SaveIcon className="h-4 w-4 shrink-0" />
       }
+      formClassName="grid gap-3 sm:grid-cols-2"
+      afterForm={afterForm}
     >
-      <form id="variant-form" onSubmit={handleSaveVariant} className="grid gap-3 sm:grid-cols-2" noValidate>
         <FormField label="Name" htmlFor="variant-name" required error={fieldErrors.name}>
           <input
             id="variant-name"
@@ -1076,11 +1187,6 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
             className={textareaClass}
           />
         </FormField>
-        {formError ? (
-          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger sm:col-span-2">
-            {formError}
-          </p>
-        ) : null}
 
         {isNew ? (
           <div className="flex flex-col gap-4 border-t border-border pt-4 sm:col-span-2">
@@ -1162,148 +1268,6 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
             </div>
           </div>
         ) : null}
-      </form>
-
-      {variant ? (
-        <div className="mt-6 flex flex-col gap-6 border-t border-border pt-5">
-          <section>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-ink">Spec groups</h3>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={addingGroup ? undefined : <PlusIcon className="h-4 w-4 shrink-0" />}
-                onClick={() => setAddingGroup((open) => !open)}
-              >
-                {addingGroup ? "Cancel" : "Add spec group"}
-              </Button>
-            </div>
-            {addingGroup ? (
-              <div className="mb-3 flex flex-wrap items-end gap-2 border border-border bg-bg p-3">
-                <div className="min-w-[160px] flex-1">
-                  <label htmlFor="new-group-title" className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
-                    Title
-                  </label>
-                  <input
-                    id="new-group-title"
-                    value={newGroup.title}
-                    onChange={(event) => setNewGroup({ ...newGroup, title: event.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="w-24">
-                  <label htmlFor="new-group-sort" className="mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
-                    Sort index
-                  </label>
-                  <IconInput
-                    id="new-group-sort"
-                    type="number"
-                    value={newGroup.sortIndex}
-                    onChange={(event) => setNewGroup({ ...newGroup, sortIndex: event.target.value })}
-                    icon={<HashIcon className="h-4 w-4" />}
-                  />
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  loading={creatingGroup}
-                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
-                  onClick={() => void handleCreateGroup()}
-                >
-                  Create group
-                </Button>
-              </div>
-            ) : null}
-            {(variant.specGroups ?? []).length === 0 ? (
-              <p className="text-xs text-muted">No spec groups yet.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {(variant.specGroups ?? []).map((item) => (
-                  <SpecGroupCard
-                    key={`${item.id}:${JSON.stringify(item)}`}
-                    productId={productId}
-                    group={item}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-ink">Spec tables</h3>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={addingTable ? undefined : <PlusIcon className="h-4 w-4 shrink-0" />}
-                onClick={() => setAddingTable((open) => !open)}
-              >
-                {addingTable ? "Cancel" : "Add spec table"}
-              </Button>
-            </div>
-            {addingTable ? (
-              <div className="mb-3 flex flex-col gap-2 border border-border bg-bg p-3">
-                <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
-                  <input
-                    aria-label="New table title"
-                    placeholder="Title"
-                    value={newTable.title}
-                    onChange={(event) => setNewTable({ ...newTable, title: event.target.value })}
-                    className={inputClass}
-                  />
-                  <IconInput
-                    aria-label="New table sort index"
-                    type="number"
-                    placeholder="Sort"
-                    value={newTable.sortIndex}
-                    onChange={(event) => setNewTable({ ...newTable, sortIndex: event.target.value })}
-                    icon={<HashIcon className="h-4 w-4" />}
-                  />
-                </div>
-                <input
-                  aria-label="New table columns, comma-separated"
-                  placeholder="Columns (comma-separated)"
-                  value={newTable.columnsText}
-                  onChange={(event) => setNewTable({ ...newTable, columnsText: event.target.value })}
-                  className={inputClass}
-                />
-                <input
-                  aria-label="New table note"
-                  placeholder="Note (optional)"
-                  value={newTable.note}
-                  onChange={(event) => setNewTable({ ...newTable, note: event.target.value })}
-                  className={inputClass}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-muted">Create the table, then add rows and edit cells.</p>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    loading={creatingTable}
-                    icon={<PlusIcon className="h-4 w-4 shrink-0" />}
-                    onClick={() => void handleCreateTable()}
-                  >
-                    Create table
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-            {(variant.specTables ?? []).length === 0 ? (
-              <p className="text-xs text-muted">No spec tables yet.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {(variant.specTables ?? []).map((item) => (
-                  <SpecTableCard
-                    key={`${item.id}:${JSON.stringify(item)}`}
-                    productId={productId}
-                    table={item}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      ) : null}
-    </Drawer>
+    </FormDrawer>
   );
 }

@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiErrorMessage, apiFieldErrors, apiGet, apiPatch, apiPost } from "../lib/api";
+import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, parseFieldErrors } from "../lib/api";
 import { nullIfBlank, numberFromInput } from "../lib/format";
 import { fetchAllProducts } from "../lib/hooks";
+import { useConfirmAction } from "../lib/useConfirmAction";
 import type { Industry, Paged, ProductListItem } from "../lib/types";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
-import { Drawer } from "../components/Drawer";
+import { ErrorBanner, FieldError } from "../components/ErrorBanner";
+import { FormDrawer } from "../components/FormDrawer";
+import { GlassCard } from "../components/GlassCard";
 import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
 import { HashIcon, ImageIcon, LinkIcon, PlusIcon, SaveIcon, SearchIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
@@ -19,11 +22,7 @@ const KNOWN_FIELDS = new Set(["slug", "name", "description", "image", "sortIndex
 
 export function IndustriesPage() {
   const queryClient = useQueryClient();
-  const toast = useToast();
   const [drawer, setDrawer] = useState<{ mode: "create" } | { mode: "edit"; industry: Industry } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Industry | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const query = useQuery({
     queryKey: ["admin-industries"],
@@ -41,23 +40,16 @@ export function IndustriesPage() {
     await queryClient.invalidateQueries({ queryKey: ["admin-industries"] });
     await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
     await queryClient.invalidateQueries({ queryKey: ["admin-product"] });
+    await queryClient.invalidateQueries({ queryKey: ["admin-industries-products"] });
   };
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await apiDelete(`/admin/industries/${deleteTarget.id}`);
+  const deleteIndustry = useConfirmAction<Industry>({
+    action: async (industry) => {
+      await apiDelete(`/admin/industries/${industry.id}`);
       await invalidate();
-      toast.show("Industry deleted");
-      setDeleteTarget(null);
-    } catch (err) {
-      setDeleteError(apiErrorMessage(err));
-    } finally {
-      setDeleting(false);
-    }
-  };
+    },
+    successMessage: "Industry deleted",
+  });
 
   const productName = (id: string) => products.find((product) => product.id === id)?.name ?? id;
 
@@ -103,10 +95,7 @@ export function IndustriesPage() {
           size="sm"
           className="text-danger"
           icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
-          onClick={() => {
-            setDeleteError(null);
-            setDeleteTarget(industry);
-          }}
+          onClick={() => deleteIndustry.request(industry)}
         >
           Delete
         </Button>
@@ -179,18 +168,15 @@ export function IndustriesPage() {
       ) : null}
 
       <ConfirmDialog
-        open={deleteTarget !== null}
-        title={`Delete industry "${deleteTarget?.name ?? ""}"?`}
+        open={deleteIndustry.target !== null}
+        title={`Delete industry "${deleteIndustry.target?.name ?? ""}"?`}
         message="This removes the industry and its links to products. Products themselves are not deleted."
         confirmLabel="Delete industry"
         confirmText="DELETE"
-        loading={deleting}
-        error={deleteError}
-        onCancel={() => {
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={() => void confirmDelete()}
+        loading={deleteIndustry.loading}
+        error={deleteIndustry.error}
+        onCancel={deleteIndustry.cancel}
+        onConfirm={() => void deleteIndustry.confirm()}
       />
     </div>
   );
@@ -261,161 +247,130 @@ function IndustryDrawer({
       }
       onSaved();
     } catch (err) {
-      const details = apiFieldErrors(err);
-      const mapped: Record<string, string> = {};
-      const other: string[] = [];
-      for (const [key, message] of Object.entries(details)) {
-        const root = key.split(".")[0] ?? key;
-        if (KNOWN_FIELDS.has(root)) mapped[root] = message;
-        else other.push(`${key}: ${message}`);
-      }
-      setFieldErrors(mapped);
-      if (other.length > 0 || Object.keys(mapped).length === 0) {
-        setFormError(other.length > 0 ? `${apiErrorMessage(err)} — ${other.join("; ")}` : apiErrorMessage(err));
-      }
+      const parsed = parseFieldErrors(err, KNOWN_FIELDS);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Drawer
-      open
-      onClose={() => {
-        if (!saving) onClose();
-      }}
-      width="lg"
+    <FormDrawer
       title={industry ? "Edit industry" : "New industry"}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="industry-form"
-            loading={saving}
-            icon={
-              industry ? (
-                <SaveIcon className="h-4 w-4 shrink-0" />
-              ) : (
-                <PlusIcon className="h-4 w-4 shrink-0" />
-              )
-            }
-          >
-            {industry ? "Save industry" : "Create industry"}
-          </Button>
-        </>
+      onClose={onClose}
+      formId="industry-form"
+      onSubmit={handleSubmit}
+      saving={saving}
+      formError={formError}
+      width="lg"
+      submitLabel={industry ? "Save industry" : "Create industry"}
+      submitIcon={
+        industry ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />
       }
     >
-      <form id="industry-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
-        {formError ? (
-          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
-            {formError}
-          </p>
-        ) : null}
-        <FormField label="Name" htmlFor="industry-name" required error={fieldErrors.name}>
-          <input id="industry-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
-        </FormField>
-        <FormField label="Slug" htmlFor="industry-slug" required error={fieldErrors.slug}>
-          <IconInput
-            id="industry-slug"
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            icon={<LinkIcon className="h-4 w-4" />}
-          />
-        </FormField>
-        <FormField label="Description" htmlFor="industry-description" required error={fieldErrors.description}>
-          <textarea
-            id="industry-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className={textareaClass}
-          />
-        </FormField>
-        <FormField label="Image" htmlFor="industry-image" error={fieldErrors.image}>
-          <div className="flex flex-wrap items-start gap-3">
-            <ImagePreview url={image} alt={name} className="h-20 w-28" />
-            <div className="flex min-w-[200px] flex-1 flex-col gap-2">
-              <IconInput
-                id="industry-image"
-                value={image}
-                onChange={(event) => setImage(event.target.value)}
-                placeholder="/media/products/… or /images/…"
-                icon={<ImageIcon className="h-4 w-4" />}
+      <FormField label="Name" htmlFor="industry-name" required error={fieldErrors.name}>
+        <input id="industry-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
+      </FormField>
+      <FormField label="Slug" htmlFor="industry-slug" required error={fieldErrors.slug}>
+        <IconInput
+          id="industry-slug"
+          value={slug}
+          onChange={(event) => setSlug(event.target.value)}
+          icon={<LinkIcon className="h-4 w-4" />}
+        />
+      </FormField>
+      <FormField label="Description" htmlFor="industry-description" required error={fieldErrors.description}>
+        <textarea
+          id="industry-description"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          className={textareaClass}
+        />
+      </FormField>
+      <FormField label="Image" htmlFor="industry-image" error={fieldErrors.image}>
+        <div className="flex flex-wrap items-start gap-3">
+          <ImagePreview url={image} alt={name} className="h-20 w-28" />
+          <div className="flex min-w-[200px] flex-1 flex-col gap-2">
+            <IconInput
+              id="industry-image"
+              value={image}
+              onChange={(event) => setImage(event.target.value)}
+              placeholder="/media/products/… or /images/…"
+              icon={<ImageIcon className="h-4 w-4" />}
+            />
+            <div className="flex flex-wrap items-start gap-3">
+              <ImageUploadButton
+                onUploaded={(result) => {
+                  setImage(result.url);
+                  setImageMeta(`${result.width}×${result.height} · ${result.key}`);
+                }}
               />
-              <div className="flex flex-wrap items-start gap-3">
-                <ImageUploadButton
-                  onUploaded={(result) => {
-                    setImage(result.url);
-                    setImageMeta(`${result.width}×${result.height} · ${result.key}`);
-                  }}
-                />
-                {imageMeta ? <p className="text-xs text-muted">Uploaded {imageMeta}</p> : null}
-              </div>
+              {imageMeta ? <p className="text-xs text-muted">Uploaded {imageMeta}</p> : null}
             </div>
           </div>
-        </FormField>
-        <FormField label="Sort index" htmlFor="industry-sort" error={fieldErrors.sortIndex}>
-          <IconInput
-            id="industry-sort"
-            type="number"
-            value={sortIndexText}
-            onChange={(event) => setSortIndexText(event.target.value)}
-            icon={<HashIcon className="h-4 w-4" />}
-          />
-        </FormField>
+        </div>
+      </FormField>
+      <FormField label="Sort index" htmlFor="industry-sort" error={fieldErrors.sortIndex}>
+        <IconInput
+          id="industry-sort"
+          type="number"
+          value={sortIndexText}
+          onChange={(event) => setSortIndexText(event.target.value)}
+          icon={<HashIcon className="h-4 w-4" />}
+        />
+      </FormField>
 
-        <div>
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-ink">Linked products</span>
-            <span className="text-xs text-muted">{productIds.length} selected</span>
-          </div>
-          {fieldErrors.productIds ? (
-            <p role="alert" className="mb-1 text-xs font-medium text-danger">
-              {fieldErrors.productIds}
-            </p>
-          ) : null}
-          <label htmlFor="industry-product-filter" className="sr-only">
-            Filter products
-          </label>
-          <IconInput
-            id="industry-product-filter"
-            type="search"
-            placeholder="Filter products by name or slug"
-            value={productFilter}
-            onChange={(event) => setProductFilter(event.target.value)}
-            icon={<SearchIcon className="h-4 w-4" />}
-            containerClassName="mb-2"
-          />
-          {productsLoading ? (
-            <p className="text-xs text-muted">Loading products…</p>
-          ) : productsError ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
-              <span>Couldn't load products: {productsError}</span>
+      <div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-ink">Linked products</span>
+          <span className="text-xs text-muted">{productIds.length} selected</span>
+        </div>
+        {fieldErrors.productIds ? (
+          <FieldError className="mb-1">{fieldErrors.productIds}</FieldError>
+        ) : null}
+        <label htmlFor="industry-product-filter" className="sr-only">
+          Filter products
+        </label>
+        <IconInput
+          id="industry-product-filter"
+          type="search"
+          placeholder="Filter products by name or slug"
+          value={productFilter}
+          onChange={(event) => setProductFilter(event.target.value)}
+          icon={<SearchIcon className="h-4 w-4" />}
+          containerClassName="mb-2"
+        />
+        {productsLoading ? (
+          <p className="text-xs text-muted">Loading products…</p>
+        ) : productsError ? (
+          <ErrorBanner
+            className="text-xs"
+            message={`Couldn't load products: ${productsError}`}
+            action={
               <Button variant="secondary" size="sm" onClick={onRetryProducts}>
                 Retry
               </Button>
-            </div>
-          ) : products.length === 0 ? (
-            <p className="text-xs text-muted">No products exist yet.</p>
-          ) : filteredProducts.length === 0 ? (
-            <p className="text-xs text-muted">No products match “{productFilter}”.</p>
-          ) : (
-            <div className="flex max-h-60 flex-col gap-2 overflow-y-auto border border-border bg-surface p-3">
-              {filteredProducts.map((product) => (
-                <CheckboxField
-                  key={product.id}
-                  label={product.name}
-                  hint={`/${product.slug}`}
-                  checked={productIds.includes(product.id)}
-                  onChange={(checked) => toggleProduct(product.id, checked)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </form>
-    </Drawer>
+            }
+          />
+        ) : products.length === 0 ? (
+          <p className="text-xs text-muted">No products exist yet.</p>
+        ) : filteredProducts.length === 0 ? (
+          <p className="text-xs text-muted">No products match “{productFilter}”.</p>
+        ) : (
+          <GlassCard as="div" tone="subtle" padding="sm" className="flex max-h-60 flex-col gap-2 overflow-y-auto">
+            {filteredProducts.map((product) => (
+              <CheckboxField
+                key={product.id}
+                label={product.name}
+                hint={`/${product.slug}`}
+                checked={productIds.includes(product.id)}
+                onChange={(checked) => toggleProduct(product.id, checked)}
+              />
+            ))}
+          </GlassCard>
+        )}
+      </div>
+    </FormDrawer>
   );
 }

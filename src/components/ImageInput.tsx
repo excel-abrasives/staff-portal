@@ -3,6 +3,7 @@ import { apiErrorMessage, apiRequest } from "../lib/api";
 import { imageSrc } from "../lib/image";
 import type { UploadResult } from "../lib/types";
 import { Button } from "./Button";
+import { FieldError } from "./ErrorBanner";
 import { UploadIcon } from "./Icons";
 
 async function uploadImage(file: File): Promise<UploadResult> {
@@ -66,11 +67,7 @@ export function ImageUploadButton({
         {busy ? "Uploading…" : label}
       </Button>
       <span className="text-xs text-muted">JPEG, PNG or WebP · max 8 MB</span>
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
 }

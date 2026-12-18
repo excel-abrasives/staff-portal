@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { apiErrorMessage, apiFieldErrors, apiPost } from "../lib/api";
+import { parseFieldErrors, apiPost } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "./Toast";
 import { Button } from "./Button";
+import { ErrorBanner } from "./ErrorBanner";
 import { FormField, PasswordInput } from "./FormField";
 import { Modal } from "./Modal";
 
@@ -33,14 +34,12 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       toast.show("Password changed");
       onClose();
     } catch (err) {
-      const details = apiFieldErrors(err);
-      const mapped: Record<string, string> = {};
-      if (details.currentPassword) mapped.currentPassword = details.currentPassword;
-      if (details.newPassword) mapped.newPassword = details.newPassword;
+      const { fieldErrors: mapped, formError } = parseFieldErrors(
+        err,
+        new Set(["currentPassword", "newPassword"]),
+      );
       setFieldErrors(mapped);
-      if (Object.keys(mapped).length === 0) {
-        setFormError(apiErrorMessage(err));
-      }
+      setFormError(formError);
     } finally {
       setSubmitting(false);
     }
@@ -95,11 +94,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
         </FormField>
-        {formError ? (
-          <p role="alert" className="border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
-            {formError}
-          </p>
-        ) : null}
+        {formError ? <ErrorBanner>{formError}</ErrorBanner> : null}
       </form>
     </Modal>
   );

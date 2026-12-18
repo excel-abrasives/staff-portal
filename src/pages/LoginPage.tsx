@@ -4,6 +4,8 @@ import { apiErrorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { firstAllowedPath } from "../lib/permissions";
 import { Button } from "../components/Button";
+import { BrandLockup } from "../components/BrandLockup";
+import { ErrorBanner } from "../components/ErrorBanner";
 import { FormField, IconInput, PasswordInput } from "../components/FormField";
 import { MailIcon } from "../components/Icons";
 import { LoadingSkeleton } from "../components/States";
@@ -26,43 +28,6 @@ const bannerScrim: CSSProperties = {
   backgroundImage:
     "linear-gradient(to right, rgba(14,15,19,0.92) 0%, rgba(14,15,19,0.86) 38%, rgba(14,15,19,0.4) 78%, rgba(14,15,19,0.32) 100%), linear-gradient(to top, rgba(14,15,19,0.9) 0%, rgba(14,15,19,0.34) 34%, rgba(14,15,19,0) 62%)",
 };
-
-function BrandLockup({
-  compact = false,
-  tone = "dark",
-}: {
-  compact?: boolean;
-  tone?: "light" | "dark";
-}) {
-  const light = tone === "light";
-  return (
-    <div className="flex items-center gap-3">
-      <img
-        src="/brand/logo-chip.png"
-        alt=""
-        width={320}
-        height={320}
-        className={`${compact ? "h-10 w-10" : "h-11 w-11"} shrink-0`}
-      />
-      <div className="flex min-w-0 flex-col">
-        <span
-          className={`text-[15px] leading-none font-semibold tracking-[0.02em] ${
-            light ? "text-ink" : "text-chalk"
-          }`}
-        >
-          EXCEL ABRASIVES
-        </span>
-        <span
-          className={`mt-1.5 font-mono text-[8px] leading-none tracking-[0.24em] uppercase ${
-            light ? "text-muted" : "text-mute"
-          }`}
-        >
-          Staff Portal · Faridabad
-        </span>
-      </div>
-    </div>
-  );
-}
 
 export function LoginPage() {
   const { session, isLoading, login, permissions } = useAuth();
@@ -104,8 +69,8 @@ export function LoginPage() {
     }
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      const next = nextParam ?? firstAllowedPath(permissions) ?? "/";
+      const authenticated = await login(email.trim(), password);
+      const next = nextParam ?? firstAllowedPath(authenticated.permissions) ?? "/";
       navigate(next, { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -170,25 +135,7 @@ export function LoginPage() {
       </div>
 
       {/* Login panel — 40% on desktop, below the band on mobile */}
-      <main className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden bg-paper px-5 py-8 text-ink sm:px-8 lg:min-h-screen lg:border-l lg:border-line lg:px-10 lg:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(14,15,19,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(14,15,19,0.045) 1px, transparent 1px)",
-            backgroundSize: "92px 92px",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(58% 50% at 82% 12%, rgba(255,244,31,0.26) 0%, rgba(255,244,31,0.09) 46%, rgba(255,244,31,0) 72%), radial-gradient(62% 56% at 12% 88%, rgba(14,15,19,0.13) 0%, rgba(14,15,19,0) 68%), radial-gradient(60% 50% at 50% 45%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 70%)",
-          }}
-        />
-
+      <main className="portal-canvas relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden px-5 py-8 text-ink sm:px-8 lg:min-h-screen lg:border-l lg:border-line lg:px-10 lg:py-12">
         <div className="relative z-10 flex w-full max-w-sm flex-col">
           <div className="relative w-full overflow-hidden rounded-[28px] border border-white/70 bg-white/45 p-6 shadow-[0_24px_60px_-24px_rgba(14,15,19,0.28),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_-18px_30px_-24px_rgba(14,15,19,0.18)] backdrop-blur-3xl backdrop-saturate-[1.8] sm:p-8">
             <div
@@ -227,11 +174,7 @@ export function LoginPage() {
                     />
                   </div>
                 </FormField>
-                {error ? (
-                  <p role="alert" className="border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
-                    {error}
-                  </p>
-                ) : null}
+                {error ? <ErrorBanner>{error}</ErrorBanner> : null}
                 <Button type="submit" loading={submitting} className="w-full rounded-xl!">
                   {submitting ? "Signing in…" : "Sign in"}
                 </Button>

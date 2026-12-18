@@ -1,46 +1,34 @@
-import { useState } from "react";
-import { Navigate, useNavigate, Link } from "react-router-dom";
+import { Navigate, Link } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { useLogout } from "../lib/useLogout";
 import { firstAllowedPath } from "../lib/permissions";
 import { Button } from "../components/Button";
+import { GlassCard } from "../components/GlassCard";
 import { buttonClass } from "../components/buttonStyles";
 import { PageHeader } from "../components/PageHeader";
 
 export function HomePage() {
-  const { permissions, user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [loggingOut, setLoggingOut] = useState(false);
+  const { permissions, user } = useAuth();
+  const { loggingOut, logout } = useLogout();
   const first = firstAllowedPath(permissions);
 
   if (first) return <Navigate to={first} replace />;
 
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    try {
-      await logout();
-    } catch {
-      // Local state is cleared even if the request fails.
-    } finally {
-      setLoggingOut(false);
-      navigate("/login", { replace: true });
-    }
-  };
-
   return (
     <>
       <PageHeader title="Home" />
-      <div className="mx-auto max-w-lg border border-border bg-surface p-6 text-center">
+      <GlassCard as="div" padding="lg" className="mx-auto max-w-lg text-center">
         <h2 className="text-lg font-semibold text-ink">No sections available for your account</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           You are signed in as {user?.name} ({user?.role}), but your account does not have permission to use any
           website admin section yet. Ask an administrator to grant the permissions you need.
         </p>
         <div className="mt-4">
-          <Button variant="secondary" loading={loggingOut} onClick={handleLogout}>
+          <Button variant="secondary" loading={loggingOut} onClick={() => void logout()}>
             Log out
           </Button>
         </div>
-      </div>
+      </GlassCard>
     </>
   );
 }
