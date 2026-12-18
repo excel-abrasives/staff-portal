@@ -26,7 +26,7 @@ export function Drawer({ open, onClose, title, children, footer, width = "lg" }:
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-ink/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex justify-end bg-ink/45 backdrop-blur-[3px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -37,9 +37,9 @@ export function Drawer({ open, onClose, title, children, footer, width = "lg" }:
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex h-full w-full flex-col rounded-l-[24px] border-l border-white/70 bg-white/75 text-ink shadow-[-24px_0_48px_-24px_rgba(14,15,19,0.45),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-[1.4] focus:outline-none ${WIDTH_CLASS[width]}`}
+        className={`flex h-full w-full flex-col rounded-l-[24px] border-l border-white/80 bg-white/85 text-ink shadow-[-24px_0_48px_-24px_rgba(14,15,19,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl backdrop-saturate-[1.4] focus:outline-none ${WIDTH_CLASS[width]}`}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-white/60 px-4 py-3 sm:px-5">
           <h2 id={titleId} className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">
             {title}
           </h2>
@@ -54,7 +54,7 @@ export function Drawer({ open, onClose, title, children, footer, width = "lg" }:
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
         {footer ? (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-surface-2/50 px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-white/60 bg-white/40 px-4 py-3 sm:px-5">
             {footer}
           </div>
         ) : null}
