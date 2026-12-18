@@ -881,6 +881,7 @@ function ProductEditor({
           title={`Delete product "${product.name}"?`}
           message="This permanently deletes the product, its variants, specs and gallery images. It cannot be deleted if proforma items reference it — hide it from the website instead."
           confirmLabel="Delete product"
+          confirmText="DELETE"
           loading={deleting}
           error={deleteError}
           onCancel={() => setDeleteOpen(false)}
@@ -893,6 +894,7 @@ function ProductEditor({
         title={`Delete variant "${variantToDelete?.name ?? ""}"?`}
         message="This removes the variant and its spec groups and tables. It cannot be deleted if proforma items reference it."
         confirmLabel="Delete variant"
+        confirmText="DELETE"
         loading={deletingVariant}
         error={variantDeleteError}
         onCancel={() => {

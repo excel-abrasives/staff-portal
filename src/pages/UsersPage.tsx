@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiErrorMessage, apiFieldErrors, apiGet, apiPatch, apiPost } from "../lib/api";
+import { apiDelete, apiErrorMessage, apiFieldErrors, apiGet, apiPatch, apiPost, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { ALL_PERMISSIONS, PERMISSION_LABELS, ROLES } from "../lib/permissions";
@@ -11,7 +11,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
 import { CheckboxField, FormField, IconInput, inputClass, selectClass } from "../components/FormField";
-import { BanIcon, CheckIcon, KeyIcon, MailIcon, PhoneIcon, PlusIcon, SaveIcon } from "../components/Icons";
+import { BanIcon, CheckIcon, KeyIcon, MailIcon, PhoneIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -19,6 +19,28 @@ import { useToast } from "../components/Toast";
 type UserWithTempPassword = User & { temporaryPassword: string };
 
 const KNOWN_FIELDS = new Set(["name", "email", "phone", "role", "permissions", "isActive"]);
+
+const RECORD_LABELS: Record<string, string> = {
+  customers: "customers",
+  proformas: "proformas",
+  proformaRevisions: "proforma revisions",
+  payments: "payments",
+  dispatchEntries: "dispatch entries",
+  shares: "shares",
+  ledgerAdjustments: "ledger adjustments",
+  visits: "visits",
+  visitPhotos: "visit photos",
+};
+
+function blockingRecordsSummary(err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  const records = err.details?.records;
+  if (!records || typeof records !== "object") return null;
+  const parts = Object.entries(records as Record<string, unknown>)
+    .filter(([, count]) => typeof count === "number" && count > 0)
+    .map(([key, count]) => `${RECORD_LABELS[key] ?? key} (${count})`);
+  return parts.length > 0 ? `Referenced by: ${parts.join(", ")}` : null;
+}
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -36,6 +58,10 @@ export function UsersPage() {
   const [toggleTarget, setToggleTarget] = useState<{ user: User; nextActive: boolean } | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const query = useQuery({
     queryKey: ["users"],
@@ -92,6 +118,23 @@ export function UsersPage() {
       setToggleError(apiErrorMessage(err));
     } finally {
       setToggling(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await apiDelete(`/users/${deleteTarget.id}`);
+      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      toast.show("User deleted");
+      setDeleteTarget(null);
+    } catch (err) {
+      const summary = blockingRecordsSummary(err);
+      setDeleteError(summary ? `${apiErrorMessage(err)} — ${summary}` : apiErrorMessage(err));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -156,7 +199,7 @@ export function UsersPage() {
       cell: (user) => {
         const isSelf = currentUser?.id === user.id;
         return (
-          <div className="flex flex-nowrap gap-1">
+          <div className="flex flex-wrap gap-1">
             <Button
               variant="secondary"
               size="sm"
@@ -196,6 +239,20 @@ export function UsersPage() {
                 Reactivate
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-danger"
+              icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
+              disabled={user.isActive}
+              disabledReason={user.isActive ? "Deactivate the user before deleting" : undefined}
+              onClick={() => {
+                setDeleteError(null);
+                setDeleteTarget(user);
+              }}
+            >
+              Delete
+            </Button>
           </div>
         );
       },
@@ -308,6 +365,7 @@ export function UsersPage() {
         title={`Reset password for "${resetTarget?.name ?? ""}"?`}
         message={`A new temporary password will be generated and shown once. ${resetTarget?.name ?? "This user"}'s current password stops working and all of their signed-in sessions are revoked.`}
         confirmLabel="Reset password"
+        confirmText="RESET"
         tone="primary"
         confirmIcon={<KeyIcon className="h-4 w-4 shrink-0" />}
         loading={resetting}
@@ -336,6 +394,7 @@ export function UsersPage() {
             : ""
         }
         confirmLabel={toggleTarget?.nextActive ? "Reactivate" : "Deactivate"}
+        confirmText={toggleTarget && !toggleTarget.nextActive ? "DEACTIVATE" : undefined}
         confirmIcon={
           toggleTarget?.nextActive ? (
             <CheckIcon className="h-4 w-4 shrink-0" />
@@ -350,6 +409,22 @@ export function UsersPage() {
           setToggleError(null);
         }}
         onConfirm={() => void confirmToggle()}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={`Delete user "${deleteTarget?.name ?? ""}"?`}
+        message={`This permanently deletes the account "${deleteTarget?.name ?? ""}", including its sessions, devices, notifications and tokens. This cannot be undone. Users with business records (customers, PIs, payments, visits, etc.) cannot be deleted and must stay deactivated instead.`}
+        confirmLabel="Delete user"
+        confirmText="DELETE"
+        tone="danger"
+        loading={deleting}
+        error={deleteError}
+        onCancel={() => {
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={() => void confirmDelete()}
       />
     </div>
   );

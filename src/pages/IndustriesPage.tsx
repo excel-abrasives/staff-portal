@@ -183,6 +183,7 @@ export function IndustriesPage() {
         title={`Delete industry "${deleteTarget?.name ?? ""}"?`}
         message="This removes the industry and its links to products. Products themselves are not deleted."
         confirmLabel="Delete industry"
+        confirmText="DELETE"
         loading={deleting}
         error={deleteError}
         onCancel={() => {

@@ -164,6 +164,7 @@ export function CategoriesPage() {
         title={`Delete category "${deleteTarget?.name ?? ""}"?`}
         message="This permanently deletes the category. It can only be deleted when no products belong to it."
         confirmLabel="Delete category"
+        confirmText="DELETE"
         loading={deleting}
         error={deleteError}
         onCancel={() => {

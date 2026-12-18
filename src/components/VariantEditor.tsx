@@ -359,6 +359,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
         title={`Delete spec group "${groupLabel}"?`}
         message="The group and all of its rows will be removed from this variant."
         confirmLabel="Delete group"
+        confirmText="DELETE"
         loading={deletingGroup}
         error={deleteGroupError}
         onCancel={() => setDeleteGroupOpen(false)}
@@ -369,6 +370,7 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
         title={`Delete spec row "${rowToDelete?.label ?? ""}"?`}
         message="This row will be removed from the spec group."
         confirmLabel="Delete row"
+        confirmText="DELETE"
         loading={deletingRow}
         error={deleteRowError}
         onCancel={() => setRowToDelete(null)}
@@ -560,6 +562,7 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
         title={`Delete spec table "${tableLabel}"?`}
         message="This table and all of its rows will be removed from this variant."
         confirmLabel="Delete table"
+        confirmText="DELETE"
         loading={deleting}
         error={deleteError}
         onCancel={() => setDeleteOpen(false)}

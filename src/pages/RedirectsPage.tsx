@@ -156,6 +156,7 @@ export function RedirectsPage() {
         title={`Delete redirect "${deleteTarget?.fromPath ?? ""}"?`}
         message="Visitors requesting this path will no longer be redirected."
         confirmLabel="Delete redirect"
+        confirmText="DELETE"
         loading={deleting}
         error={deleteError}
         onCancel={() => {

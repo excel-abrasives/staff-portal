@@ -159,6 +159,7 @@ export function PagesPage() {
         title={`Delete page "${deleteTarget?.title ?? ""}"?`}
         message="This permanently deletes the page from the website. Existing redirects pointing to it are not changed."
         confirmLabel="Delete page"
+        confirmText="DELETE"
         loading={deleting}
         error={deleteError}
         onCancel={() => {
