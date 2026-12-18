@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { apiErrorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -13,6 +13,55 @@ function safeNextPath(raw: string | null): string | null {
   if (!raw.startsWith("/") || raw.startsWith("//")) return null;
   if (raw === "/login" || raw.startsWith("/login?")) return null;
   return raw;
+}
+
+const bannerBackground: CSSProperties = {
+  backgroundImage: 'url("/brand/login-banner.jpg")',
+  backgroundSize: "cover",
+  backgroundPosition: "right center",
+  backgroundRepeat: "no-repeat",
+};
+
+const bannerScrim: CSSProperties = {
+  backgroundImage:
+    "linear-gradient(to right, rgba(14,15,19,0.92) 0%, rgba(14,15,19,0.86) 38%, rgba(14,15,19,0.4) 78%, rgba(14,15,19,0.32) 100%), linear-gradient(to top, rgba(14,15,19,0.9) 0%, rgba(14,15,19,0.34) 34%, rgba(14,15,19,0) 62%)",
+};
+
+function BrandLockup({
+  compact = false,
+  tone = "dark",
+}: {
+  compact?: boolean;
+  tone?: "light" | "dark";
+}) {
+  const light = tone === "light";
+  return (
+    <div className="flex items-center gap-3">
+      <img
+        src="/brand/logo-chip.png"
+        alt=""
+        width={320}
+        height={320}
+        className={`${compact ? "h-10 w-10" : "h-11 w-11"} shrink-0`}
+      />
+      <div className="flex min-w-0 flex-col">
+        <span
+          className={`text-[15px] leading-none font-semibold tracking-[0.02em] ${
+            light ? "text-ink" : "text-chalk"
+          }`}
+        >
+          EXCEL ABRASIVES
+        </span>
+        <span
+          className={`mt-1.5 font-mono text-[8px] leading-none tracking-[0.24em] uppercase ${
+            light ? "text-muted" : "text-mute"
+          }`}
+        >
+          Staff Portal · Faridabad
+        </span>
+      </div>
+    </div>
+  );
 }
 
 export function LoginPage() {
@@ -30,8 +79,13 @@ export function LoginPage() {
   if (isLoading) {
     return (
       <div className="grid-bg flex min-h-screen items-center justify-center bg-ink px-4 py-10">
-        <div className="theme-dark w-full max-w-sm">
-          <LoadingSkeleton label="Checking your session…" />
+        <div className="w-full max-w-sm">
+          <div className="mb-6">
+            <BrandLockup />
+          </div>
+          <div className="theme-dark">
+            <LoadingSkeleton label="Checking your session…" />
+          </div>
         </div>
       </div>
     );
@@ -61,63 +115,135 @@ export function LoginPage() {
   };
 
   return (
-    <div className="grid-bg flex min-h-screen items-center justify-center bg-ink px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <img
-            src="/brand/logo-chip.png"
-            alt=""
-            width={320}
-            height={320}
-            className="h-11 w-11 shrink-0"
-          />
-          <div className="flex min-w-0 flex-col">
-            <span className="text-[15px] leading-none font-semibold tracking-[0.02em] text-chalk">
-              EXCEL ABRASIVES
-            </span>
-            <span className="mt-1.5 font-mono text-[8px] leading-none tracking-[0.24em] text-mute uppercase">
-              Staff Portal · Faridabad
-            </span>
-          </div>
+    <div className="flex min-h-screen flex-col bg-ink text-chalk lg:grid lg:grid-cols-[3fr_2fr]">
+      {/* Desktop left banner — 60% */}
+      <aside
+        aria-label="Excel Abrasives staff portal"
+        className="relative hidden min-h-screen min-w-0 flex-col justify-between overflow-hidden bg-ink px-10 py-10 lg:flex xl:px-14 xl:py-12"
+        style={bannerBackground}
+      >
+        <div aria-hidden="true" className="absolute inset-0" style={bannerScrim} />
+        <div aria-hidden="true" className="grid-bg absolute inset-0 opacity-60" />
+
+        <div className="relative z-10">
+          <BrandLockup />
         </div>
 
-        <div className="theme-dark border border-line bg-panel p-6 sm:p-7">
-          <h1 className="text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink">
-            Staff portal sign in
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">Use your staff account to manage the website.</p>
-          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
-            <FormField label="Email" htmlFor="login-email" required>
-              <IconInput
-                id="login-email"
-                type="email"
-                autoComplete="username"
-                icon={<MailIcon className="h-4 w-4" />}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={submitting}
-              />
-            </FormField>
-            <FormField label="Password" htmlFor="login-password" required>
-              <PasswordInput
-                id="login-password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={submitting}
-              />
-            </FormField>
-            {error ? (
-              <p role="alert" className="border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
-                {error}
-              </p>
-            ) : null}
-            <Button type="submit" loading={submitting} className="w-full">
-              {submitting ? "Signing in…" : "Sign in"}
-            </Button>
-          </form>
+        <div className="relative z-10 max-w-2xl">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="h-px w-8 shrink-0 bg-signal" />
+            <span className="mono-label text-signal">Diamond · CBN · Bonded · Coated Abrasives</span>
+          </div>
+          <p className="mt-4 text-[clamp(2rem,3.4vw,3.25rem)] leading-[1.05] font-bold tracking-[-0.03em] text-balance text-chalk">
+            Precision abrasives, managed in one place.
+          </p>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-mute sm:text-base">
+            Oversee the product catalogue, website enquiries and the staff sales console from one
+            secure staff account.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-5 font-mono text-[10px] leading-none font-medium tracking-[0.14em] text-mute uppercase">
+            <span>Faridabad, Haryana</span>
+            <span aria-hidden="true" className="h-3 w-px bg-line" />
+            <span>Website Admin</span>
+            <span aria-hidden="true" className="h-3 w-px bg-line" />
+            <span>Sales &amp; Dispatch</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile / tablet top band */}
+      <div
+        className="relative h-44 shrink-0 overflow-hidden bg-ink sm:h-52 lg:hidden"
+        style={bannerBackground}
+      >
+        <div aria-hidden="true" className="absolute inset-0" style={bannerScrim} />
+        <div aria-hidden="true" className="grid-bg absolute inset-0 opacity-50" />
+        <div className="relative z-10 flex h-full flex-col justify-between px-5 py-5 sm:px-8 sm:py-6">
+          <BrandLockup compact />
+          <div>
+            <span className="mono-label text-signal">Diamond · CBN · Bonded · Coated</span>
+            <p className="mt-2 max-w-xs text-lg leading-tight font-bold tracking-[-0.02em] text-balance text-chalk sm:text-xl">
+              Precision abrasives, managed in one place.
+            </p>
+          </div>
         </div>
       </div>
+
+      {/* Login panel — 40% on desktop, below the band on mobile */}
+      <main className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden bg-paper px-5 py-8 text-ink sm:px-8 lg:min-h-screen lg:border-l lg:border-line lg:px-10 lg:py-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(14,15,19,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(14,15,19,0.045) 1px, transparent 1px)",
+            backgroundSize: "92px 92px",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(65% 55% at 78% 16%, rgba(255,244,31,0.12) 0%, rgba(255,244,31,0) 70%), radial-gradient(60% 60% at 18% 88%, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 72%)",
+          }}
+        />
+
+        <div className="relative z-10 flex w-full max-w-sm flex-col">
+          <div className="mb-5 lg:hidden">
+            <BrandLockup compact tone="light" />
+          </div>
+
+          <div className="relative w-full overflow-hidden rounded-[28px] border border-white/70 bg-white/60 p-6 shadow-[0_24px_60px_-24px_rgba(14,15,19,0.28),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 sm:p-8">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.55)_0%,rgba(255,255,255,0.12)_28%,rgba(255,255,255,0)_48%,rgba(255,255,255,0.18)_100%)]"
+            />
+            <div className="relative">
+              <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink">
+                Staff sign in
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Use your staff account to manage the website and sales.
+              </p>
+              <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
+                <FormField label="Email" htmlFor="login-email" required>
+                  <IconInput
+                    id="login-email"
+                    type="email"
+                    autoComplete="username"
+                    icon={<MailIcon className="h-4 w-4" />}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    disabled={submitting}
+                  />
+                </FormField>
+                <FormField label="Password" htmlFor="login-password" required>
+                  <PasswordInput
+                    id="login-password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    disabled={submitting}
+                  />
+                </FormField>
+                {error ? (
+                  <p role="alert" className="border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+                    {error}
+                  </p>
+                ) : null}
+                <Button type="submit" loading={submitting} className="w-full">
+                  {submitting ? "Signing in…" : "Sign in"}
+                </Button>
+              </form>
+            </div>
+          </div>
+
+          <p className="mt-5 text-center text-xs leading-relaxed text-muted">
+            Authorised staff only · Contact an administrator for access.
+          </p>
+        </div>
+      </main>
     </div>
   );
 }
