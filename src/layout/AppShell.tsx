@@ -286,7 +286,7 @@ export function AppShell() {
       ) : null}
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-60">
-        <header className="theme-dark sticky top-0 z-20 border-b border-line bg-topbar/90 backdrop-blur-xl backdrop-saturate-[1.4]">
+        <header className="theme-dark sticky top-0 z-20 border-b border-line bg-sidebar">
           <div className="mx-auto flex min-h-20 w-full max-w-[1440px] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8 lg:py-4">
             <button
               type="button"
