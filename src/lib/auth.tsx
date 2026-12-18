@@ -62,10 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       // If the session was already gone, still clear local state.
       if (!(err instanceof ApiError && err.status === 401)) throw err;
-    } finally {
-      queryClient.clear();
-      queryClient.setQueryData(["me"], null);
     }
+    // Keep the ["me"] query instance alive so the mounted observer sees the logout.
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+    queryClient.setQueryData(["me"], null);
   }, [queryClient]);
 
   const refresh = useCallback(async () => {

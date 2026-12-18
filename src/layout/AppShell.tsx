@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { apiErrorMessage } from "../lib/api";
 import type { Session } from "../lib/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { Button } from "../components/Button";
+import { useToast } from "../components/Toast";
 import {
   AlertIcon,
   BoxIcon,
@@ -203,6 +205,7 @@ function AccountBlock({
 
 export function AppShell() {
   const { user, permissions, logout } = useAuth();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const [navOpen, setNavOpen] = useState(false);
@@ -235,11 +238,14 @@ export function AppShell() {
     setLoggingOut(true);
     try {
       await logout();
-    } catch {
-      // Local state is cleared by logout() in its finally block.
+      navigate("/login", { replace: true });
+    } catch (err) {
+      toast.show(
+        `Could not sign out — you are still signed in. ${apiErrorMessage(err)} Try again.`,
+        "error",
+      );
     } finally {
       setLoggingOut(false);
-      navigate("/login", { replace: true });
     }
   };
 
