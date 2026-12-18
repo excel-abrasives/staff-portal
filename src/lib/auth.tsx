@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const refresh = useCallback(async () => {
-    const me = await apiGet<Session>("/auth/me");
+    const me = await fetchSession();
     queryClient.setQueryData(["me"], me);
   }, [queryClient]);
 

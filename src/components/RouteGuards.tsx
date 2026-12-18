@@ -1,12 +1,16 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { firstAllowedPath } from "../lib/permissions";
 import { ErrorState, ForbiddenState, LoadingSkeleton } from "./States";
 
 export function RequireAuth() {
-  const { session, isLoading, isError, errorMessage, retry } = useAuth();
+  const { session, isLoading, isError, errorMessage, retry, refresh } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isLoading) void refresh().catch(() => {});
+  }, [location.pathname, isLoading, refresh]);
 
   if (isLoading) {
     return (
