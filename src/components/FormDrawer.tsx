@@ -17,6 +17,8 @@ interface FormDrawerProps {
   formClassName?: string;
   errorClassName?: string;
   afterForm?: ReactNode;
+  /** Optional action on the left of the footer (e.g. a Preview button). */
+  footerExtra?: ReactNode;
   children: ReactNode;
 }
 
@@ -34,6 +36,7 @@ export function FormDrawer({
   formClassName = "flex flex-col gap-3",
   errorClassName = "",
   afterForm,
+  footerExtra,
   children,
 }: FormDrawerProps) {
   return (
@@ -46,6 +49,7 @@ export function FormDrawer({
       width={width}
       footer={
         <>
+          {footerExtra ? <div className="mr-auto flex items-center gap-2">{footerExtra}</div> : null}
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             {cancelLabel}
           </Button>

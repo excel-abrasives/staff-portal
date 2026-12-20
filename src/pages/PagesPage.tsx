@@ -10,8 +10,11 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDrawer } from "../components/FormDrawer";
 import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
-import { LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
+import { EyeIcon, LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
+import { PublicSitePreview } from "../components/PublicSitePreview";
+import { PagePreview } from "../components/PublicPreviews";
+import { usePreviewChrome } from "../lib/usePreviewChrome";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
 
@@ -174,6 +177,8 @@ function PageDrawer({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const chrome = usePreviewChrome();
 
   const slugChanged = page !== null && slug.trim() !== page.slug;
 
@@ -209,17 +214,27 @@ function PageDrawer({
   };
 
   return (
-    <FormDrawer
-      title={page ? "Edit page" : "New page"}
-      onClose={onClose}
-      formId="page-form"
-      onSubmit={handleSubmit}
-      saving={saving}
-      formError={formError}
-      width="xl"
-      submitLabel={page ? "Save page" : "Create page"}
-      submitIcon={page ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
-    >
+    <>
+      <FormDrawer
+        title={page ? "Edit page" : "New page"}
+        onClose={onClose}
+        formId="page-form"
+        onSubmit={handleSubmit}
+        saving={saving}
+        formError={formError}
+        width="xl"
+        submitLabel={page ? "Save page" : "Create page"}
+        submitIcon={page ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
+        footerExtra={
+          <Button
+            variant="secondary"
+            icon={<EyeIcon className="h-4 w-4 shrink-0" />}
+            onClick={() => setPreviewOpen(true)}
+          >
+            Preview
+          </Button>
+        }
+      >
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Title" htmlFor="page-title" required error={fieldErrors.title}>
           <input id="page-title" value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} />
@@ -270,6 +285,25 @@ function PageDrawer({
         checked={isPublished}
         onChange={setIsPublished}
       />
-    </FormDrawer>
+      </FormDrawer>
+
+      {previewOpen ? (
+        <PublicSitePreview
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title={title.trim() || "New page"}
+          livePath={page && page.isPublished ? `/pages/${page.slug}` : null}
+          liveUnavailableNote={
+            page
+              ? page.isPublished
+                ? null
+                : "Draft — turn on “Published” and save to get a live page."
+              : "Save the page to open the live page."
+          }
+        >
+          <PagePreview data={{ title, body, isPublished }} chrome={chrome} />
+        </PublicSitePreview>
+      ) : null}
+    </>
   );
 }

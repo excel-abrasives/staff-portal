@@ -27,9 +27,12 @@ import {
   selectClass,
   textareaClass,
 } from "../components/FormField";
-import { HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
+import { EyeIcon, HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
+import { PublicSitePreview } from "../components/PublicSitePreview";
+import { ProductPreview, type ProductPreviewData } from "../components/PublicPreviews";
+import { usePreviewChrome } from "../lib/usePreviewChrome";
 import { ErrorState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
 import { VariantDrawer } from "../components/VariantEditor";
@@ -163,6 +166,7 @@ function ProductEditor({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const chrome = usePreviewChrome();
 
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
@@ -199,6 +203,7 @@ function ProductEditor({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const [variantDrawer, setVariantDrawer] = useState<
     { mode: "new" } | { mode: "edit"; variantId: string } | null
@@ -308,6 +313,26 @@ function ProductEditor({
     );
   };
 
+  const previewCategory = categories.find((category) => category.id === categoryId) ?? null;
+  const previewData: ProductPreviewData = {
+    name,
+    slug: slug.trim(),
+    tagline,
+    summary,
+    intro: linesFromText(introText),
+    highlights: linesFromText(highlightsText),
+    applications: linesFromText(applicationsText),
+    facts,
+    image,
+    imageTone: imageTone.trim() || null,
+    altImage: nullIfBlank(altImage),
+    closeNote: nullIfBlank(closeNote),
+    categoryName: previewCategory?.name ?? product?.category.name ?? null,
+    categorySlug: previewCategory?.slug ?? product?.category.slug ?? null,
+    variants: product?.variants ?? [],
+    onSite,
+  };
+
   return (
     <div>
       <PageHeader
@@ -320,6 +345,13 @@ function ProductEditor({
         backTo={{ to: "/products", label: "Products" }}
         actions={
           <>
+            <Button
+              variant="secondary"
+              icon={<EyeIcon className="h-4 w-4 shrink-0" />}
+              onClick={() => setPreviewOpen(true)}
+            >
+              Preview
+            </Button>
             {product ? (
               <Button
                 variant="secondary"
@@ -865,6 +897,24 @@ function ProductEditor({
         onCancel={deleteVariant.cancel}
         onConfirm={() => void deleteVariant.confirm()}
       />
+
+      {previewOpen ? (
+        <PublicSitePreview
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title={name.trim() || "New product"}
+          livePath={product && product.onSite ? `/products/${product.slug}` : null}
+          liveUnavailableNote={
+            product
+              ? product.onSite
+                ? null
+                : "Hidden on the public site — save with “Show on public website” on to get a live page."
+              : "Save the product to open the live page."
+          }
+        >
+          <ProductPreview data={previewData} chrome={chrome} />
+        </PublicSitePreview>
+      ) : null}
     </div>
   );
 }
