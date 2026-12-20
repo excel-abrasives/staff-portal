@@ -34,3 +34,45 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Publish the built SPA to the `portal-dist` branch so the backend deploy
+  # (Hostinger build sandbox: Node 20, no portal toolchain) can download the
+  # prebuilt static files instead of building the portal there.
+  publish-dist:
+    needs: gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies (include devDependencies)
+        run: npm ci --include=dev
+
+      - name: Build
+        run: npm run build
+
+      - name: Publish dist to portal-dist branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          work=$(mktemp -d)
+          cp -R dist/. "$work/"
+          cd "$work"
+          git init -q -b portal-dist
+          git add -A
+          git commit -q -m "portal-dist: ${GITHUB_SHA}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" portal-dist
