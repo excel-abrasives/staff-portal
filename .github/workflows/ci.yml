@@ -5,6 +5,7 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -60,6 +61,10 @@ jobs:
         run: npm ci --include=dev
 
       - name: Build
+        env:
+          # Origin the seeded /images/... assets are served from (public site).
+          # Repo variable PUBLIC_SITE_URL overrides; defaults to the production domain.
+          VITE_PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://www.excelabrasive.com' }}
         run: npm run build
 
       - name: Publish dist to portal-dist branch
