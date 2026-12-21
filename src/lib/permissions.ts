@@ -25,17 +25,20 @@ export const PERMISSION_LABELS: Record<string, string> = {
 
 export const ROLES = ["ADMIN", "EDITOR", "SALES_EXEC", "DISPATCH", "MANAGER"] as const;
 
-/** Ordered sections a user can land on if permitted. */
+/** Ordered sections a user can land on if permitted. Every staff user can open `/` (dashboard). */
 export const HOME_SECTIONS: { to: string; permission: string }[] = [
+  { to: "/", permission: "" },
   { to: "/products", permission: "products.manage" },
   { to: "/enquiries", permission: "enquiries.manage" },
   { to: "/settings", permission: "settings.manage" },
   { to: "/users", permission: "users.manage" },
 ];
 
-export function firstAllowedPath(permissions: string[]): string | null {
-  const match = HOME_SECTIONS.find((section) => permissions.includes(section.permission));
-  return match ? match.to : null;
+export function firstAllowedPath(permissions: string[]): string {
+  const match = HOME_SECTIONS.find(
+    (section) => section.permission === "" || permissions.includes(section.permission),
+  );
+  return match ? match.to : "/";
 }
 
 export function permissionLabel(flag: string): string {

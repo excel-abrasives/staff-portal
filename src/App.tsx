@@ -4,7 +4,10 @@ import { ToastProvider } from "./components/Toast";
 import { RequireAuth, RequirePermission } from "./components/RouteGuards";
 import { AppShell } from "./layout/AppShell";
 import { LoginPage } from "./pages/LoginPage";
-import { HomePage, NotFoundPage } from "./pages/HomePage";
+import { NotFoundPage } from "./pages/HomePage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { CustomersPage } from "./pages/CustomersPage";
+import { CustomerDetailPage } from "./pages/CustomerDetailPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { ProductEditorPage } from "./pages/ProductEditorPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
@@ -24,7 +27,9 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/customers" element={<CustomersPage />} />
+                <Route path="/customers/:id" element={<CustomerDetailPage />} />
                 <Route
                   path="/products"
                   element={

@@ -231,3 +231,180 @@ export interface Paged<T> {
   items: T[];
   nextCursor?: string | null;
 }
+
+export type DispatchRule = "FULL" | "ADVANCE" | "CREDIT";
+
+export interface CustomerListItem {
+  id: string;
+  name: string;
+  contactPerson: string | null;
+  mobile: string;
+  email: string | null;
+  dispatchRule: DispatchRule;
+  advancePctDefault: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  contactPerson: string | null;
+  mobile: string;
+  email: string | null;
+  billingAddress: string;
+  gstin: string | null;
+  stateCode: string | null;
+  dispatchRule: DispatchRule;
+  advancePctDefault: string | null;
+  creditLimit: string | null;
+  creditDays: number | null;
+  notes: string | null;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerCreateInput {
+  name: string;
+  contactPerson?: string | null;
+  mobile: string;
+  email?: string | null;
+  billingAddress: string;
+  gstin?: string | null;
+  stateCode?: string | null;
+  dispatchRule?: DispatchRule;
+  advancePctDefault?: string | null;
+  creditLimit?: string | null;
+  creditDays?: number | null;
+  notes?: string | null;
+}
+
+export interface CustomerUpdateInput {
+  name?: string;
+  contactPerson?: string | null;
+  mobile?: string;
+  email?: string | null;
+  billingAddress?: string;
+  gstin?: string | null;
+  stateCode?: string | null;
+  dispatchRule?: DispatchRule;
+  advancePctDefault?: string | null;
+  creditLimit?: string | null;
+  creditDays?: number | null;
+  notes?: string | null;
+  isActive?: boolean;
+}
+
+export interface CustomerDuplicate {
+  id: string;
+  name: string;
+  mobile: string;
+}
+
+export type CustomerCreateResult = Customer & {
+  duplicateWarning: boolean;
+  duplicates: CustomerDuplicate[];
+};
+
+export interface LedgerSummary {
+  billed: string;
+  received: string;
+  adjustments: string;
+  balance: string;
+  overdueCount: number;
+  overdueAmount: string;
+}
+
+export type CustomerDetail = Customer & { ledgerSummary: LedgerSummary };
+
+export type LedgerEntryType = "PI" | "PAYMENT" | "ADJUSTMENT";
+
+export interface LedgerEntry {
+  date: string;
+  type: LedgerEntryType;
+  ref: string;
+  proformaId?: string;
+  paymentId?: string;
+  debit: string;
+  credit: string;
+  balance: string;
+}
+
+export interface CustomerLedger {
+  customerId: string;
+  balance: string;
+  entries: LedgerEntry[];
+}
+
+export interface DashboardCounts {
+  todayPis: number;
+  awaitingApproval: number;
+  dispatchQueue: number;
+  visitsToday: number;
+  newEnquiries: number;
+  myDrafts: number;
+}
+
+export interface NotificationRow {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  entityType: string | null;
+  entityId: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  items: NotificationRow[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+export interface ProformaPaidSummary {
+  approvedTotal: string;
+  claimedTotal: string;
+  paidStatus: string;
+  requiredAmount: string;
+  gateMet: boolean;
+  gateReason: string;
+}
+
+export interface ProformaListItem {
+  id: string;
+  piNo: string | null;
+  fiscalYear: string | null;
+  status: string;
+  revisionNo: number;
+  customer: { id: string; name: string; mobile: string };
+  dispatchRule: DispatchRule;
+  requiredAdvancePct: string | null;
+  subtotal: string;
+  discountTotal: string;
+  taxTotal: string;
+  total: string;
+  issuedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  paid: ProformaPaidSummary;
+}
+
+export interface VisitListItem {
+  id: string;
+  exec: { id: string; name: string };
+  customerId: string | null;
+  placeName: string;
+  lat: number;
+  lng: number;
+  accuracyM: number | null;
+  notes: string | null;
+  checkedInAt: string;
+  checkedOutAt: string | null;
+  receivedAt: string;
+  createdAt: string;
+  photoCount: number;
+  syncState: null;
+}

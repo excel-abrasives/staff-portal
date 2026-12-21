@@ -1,0 +1,532 @@
+import { useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  apiErrorMessage,
+  apiGet,
+  apiPost,
+  parseFieldErrors,
+} from "../lib/api";
+import { formatIST, nullIfBlank } from "../lib/format";
+import { useDebouncedValue } from "../lib/hooks";
+import { decimalOrNull, formatPercent } from "../lib/money";
+import type {
+  CustomerCreateInput,
+  CustomerCreateResult,
+  CustomerListItem,
+  DispatchRule,
+  Paged,
+} from "../lib/types";
+import { Badge } from "../components/Badge";
+import { Button } from "../components/Button";
+import { DataTable, type Column } from "../components/DataTable";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { FormDrawer } from "../components/FormDrawer";
+import {
+  FormField,
+  IconInput,
+  inputClass,
+  selectClass,
+  textareaClass,
+} from "../components/FormField";
+import { PlusIcon, SearchIcon } from "../components/Icons";
+import { PageHeader } from "../components/PageHeader";
+import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
+import { useToast } from "../components/Toast";
+
+const ACTIVE_FILTERS: { value: "" | "true" | "false"; label: string }[] = [
+  { value: "", label: "All" },
+  { value: "true", label: "Active" },
+  { value: "false", label: "Inactive" },
+];
+
+const CUSTOMER_FIELDS = new Set([
+  "name",
+  "contactPerson",
+  "mobile",
+  "email",
+  "billingAddress",
+  "gstin",
+  "stateCode",
+  "dispatchRule",
+  "advancePctDefault",
+  "creditLimit",
+  "creditDays",
+  "notes",
+  "isActive",
+]);
+
+function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function CustomersPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const [activeFilter, setActiveFilter] = useState<"" | "true" | "false">("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const newParam = searchParams.get("new") === "1";
+  const drawerOpen = createOpen || newParam;
+
+  const closeCreate = () => {
+    setCreateOpen(false);
+    if (searchParams.has("new")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("new");
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const query = useInfiniteQuery({
+    queryKey: ["customers", { q: debouncedSearch, active: activeFilter }],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: "20" });
+      if (debouncedSearch) params.set("q", debouncedSearch);
+      if (activeFilter) params.set("active", activeFilter);
+      if (pageParam) params.set("cursor", pageParam);
+      return apiGet<Paged<CustomerListItem>>(`/customers?${params.toString()}`);
+    },
+    initialPageParam: "",
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+
+  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const hasFilters = debouncedSearch !== "" || activeFilter !== "";
+
+  const columns: Column<CustomerListItem>[] = [
+    {
+      key: "name",
+      header: "Name",
+      cell: (customer) => <span className="font-medium text-ink">{customer.name}</span>,
+    },
+    {
+      key: "contactPerson",
+      header: "Contact person",
+      cell: (customer) => <span className="text-sm text-ink">{customer.contactPerson || "—"}</span>,
+    },
+    {
+      key: "mobile",
+      header: "Mobile",
+      className: "whitespace-nowrap",
+      cell: (customer) => <span className="font-mono text-xs text-ink">{customer.mobile}</span>,
+    },
+    {
+      key: "dispatchRule",
+      header: "Dispatch rule",
+      cell: (customer) => <Badge tone="neutral">{customer.dispatchRule}</Badge>,
+    },
+    {
+      key: "advancePctDefault",
+      header: "Advance %",
+      headerClassName: "text-right",
+      className: "text-right",
+      cell: (customer) => (
+        <span className="font-mono text-xs text-ink tabular-nums">
+          {formatPercent(customer.advancePctDefault)}
+        </span>
+      ),
+    },
+    {
+      key: "isActive",
+      header: "Active",
+      className: "whitespace-nowrap",
+      cell: (customer) => (
+        <Badge tone={customer.isActive ? "success" : "neutral"}>
+          {customer.isActive ? "Active" : "Inactive"}
+        </Badge>
+      ),
+    },
+    {
+      key: "createdAt",
+      header: "Created",
+      className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
+      cell: (customer) => formatIST(customer.createdAt),
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        title="Customers"
+        subtitle="Customers within your scope. Click a row to view the ledger, PIs and visits."
+        actions={
+          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setCreateOpen(true)}>
+            New customer
+          </Button>
+        }
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="w-full sm:w-64">
+          <label htmlFor="customers-search" className="sr-only">
+            Search customers
+          </label>
+          <IconInput
+            id="customers-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search name or mobile"
+            icon={<SearchIcon className="h-4 w-4" />}
+          />
+        </div>
+        <div
+          role="group"
+          aria-label="Filter customers by status"
+          className="flex flex-wrap gap-1 rounded-control border border-border bg-surface p-1"
+        >
+          {ACTIVE_FILTERS.map((filter) => {
+            const active = activeFilter === filter.value;
+            return (
+              <button
+                key={filter.value || "all"}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveFilter(filter.value)}
+                className={`h-8 cursor-pointer rounded-control px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
+                  active
+                    ? "bg-primary text-on-primary"
+                    : "text-muted hover:bg-surface-2 hover:text-ink"
+                }`}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
+        {!query.isLoading && !query.isError ? (
+          <p className="font-mono text-[11px] text-muted">
+            Showing <span className="tabular-nums">{items.length}</span> customer
+            {items.length === 1 ? "" : "s"}
+            {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
+          </p>
+        ) : null}
+      </div>
+
+      {query.isLoading ? (
+        <LoadingSkeleton label="Loading customers…" />
+      ) : query.isError && !query.isFetchNextPageError ? (
+        <QueryErrorState
+          title="Couldn't load customers"
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        />
+      ) : (
+        <>
+          <DataTable
+            columns={columns}
+            rows={items}
+            rowKey={(customer) => customer.id}
+            caption="Customers"
+            rowLabel={(customer) => `View customer ${customer.name}`}
+            onRowClick={(customer) => navigate(`/customers/${customer.id}`)}
+            minWidthClass="min-w-[840px]"
+            empty={
+              <EmptyState
+                title={hasFilters ? "No matching customers" : "No customers yet"}
+                message={
+                  hasFilters
+                    ? "Try another search or status filter."
+                    : "Create a customer to start raising PIs and tracking their ledger."
+                }
+                action={
+                  hasFilters ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setSearch("");
+                        setActiveFilter("");
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                      onClick={() => setCreateOpen(true)}
+                    >
+                      New customer
+                    </Button>
+                  )
+                }
+              />
+            }
+          />
+          {query.isFetchNextPageError ? (
+            <div className="mt-3">
+              <ErrorBanner
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
+                    Retry
+                  </Button>
+                }
+              >
+                Couldn't load more customers — {apiErrorMessage(query.error)}
+              </ErrorBanner>
+            </div>
+          ) : query.hasNextPage ? (
+            <div className="mt-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={query.isFetchingNextPage}
+                onClick={() => void query.fetchNextPage()}
+              >
+                {query.isFetchingNextPage ? "Loading…" : "Load more"}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      {drawerOpen ? (
+        <CustomerCreateDrawer
+          onClose={closeCreate}
+          onCreated={(created) => {
+            setCreateOpen(false);
+            navigate(`/customers/${created.id}`, {
+              state:
+                created.duplicateWarning && created.duplicates.length > 0
+                  ? { duplicates: created.duplicates }
+                  : undefined,
+            });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function CustomerCreateDrawer({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (created: CustomerCreateResult) => void;
+}) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [idempotencyKey] = useState(newIdempotencyKey);
+  const [name, setName] = useState("");
+  const [contactPerson, setContactPerson] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
+  const [billingAddress, setBillingAddress] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [dispatchRule, setDispatchRule] = useState<DispatchRule>("ADVANCE");
+  const [advancePctDefault, setAdvancePctDefault] = useState("");
+  const [creditLimit, setCreditLimit] = useState("");
+  const [creditDays, setCreditDays] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setFieldErrors({});
+    setFormError(null);
+
+    const localErrors: Record<string, string> = {};
+    if (!name.trim()) localErrors.name = "Name is required";
+    if (!mobile.trim()) localErrors.mobile = "Mobile is required";
+    if (!billingAddress.trim()) localErrors.billingAddress = "Billing address is required";
+    if (dispatchRule === "ADVANCE" && !advancePctDefault.trim()) {
+      localErrors.advancePctDefault = "Advance % is required when rule is ADVANCE";
+    }
+    if (creditDays.trim() !== "") {
+      const parsedDays = Number(creditDays);
+      if (!Number.isInteger(parsedDays) || parsedDays < 0) {
+        localErrors.creditDays = "Enter a whole number of days (0 or more)";
+      }
+    }
+    if (Object.keys(localErrors).length > 0) {
+      setFieldErrors(localErrors);
+      return;
+    }
+
+    const payload: CustomerCreateInput = {
+      name: name.trim(),
+      contactPerson: nullIfBlank(contactPerson),
+      mobile: mobile.trim(),
+      email: nullIfBlank(email),
+      billingAddress: billingAddress.trim(),
+      gstin: nullIfBlank(gstin),
+      stateCode: nullIfBlank(stateCode),
+      dispatchRule,
+      advancePctDefault: dispatchRule === "ADVANCE" ? decimalOrNull(advancePctDefault) : null,
+      creditLimit: decimalOrNull(creditLimit),
+      creditDays: creditDays.trim() === "" ? null : Number(creditDays),
+      notes: nullIfBlank(notes),
+    };
+
+    setSaving(true);
+    try {
+      const created = await apiPost<CustomerCreateResult>("/customers", payload, {
+        headers: { "Idempotency-Key": idempotencyKey },
+      });
+      void queryClient.invalidateQueries({ queryKey: ["customers"] });
+      toast.show("Customer created");
+      onCreated(created);
+    } catch (err) {
+      const parsed = parseFieldErrors(err, CUSTOMER_FIELDS);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <FormDrawer
+      title="New customer"
+      onClose={onClose}
+      formId="customer-create-form"
+      onSubmit={handleSubmit}
+      saving={saving}
+      formError={formError}
+      submitLabel="Create customer"
+      submitIcon={<PlusIcon className="h-4 w-4 shrink-0" />}
+    >
+      <FormField label="Name" htmlFor="customer-name" required error={fieldErrors.name}>
+        <input
+          id="customer-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          className={inputClass}
+        />
+      </FormField>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Contact person" htmlFor="customer-contact" error={fieldErrors.contactPerson}>
+          <input
+            id="customer-contact"
+            value={contactPerson}
+            onChange={(event) => setContactPerson(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+        <FormField label="Mobile" htmlFor="customer-mobile" required error={fieldErrors.mobile}>
+          <input
+            id="customer-mobile"
+            type="tel"
+            value={mobile}
+            onChange={(event) => setMobile(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+      </div>
+      <FormField label="Email" htmlFor="customer-email" error={fieldErrors.email}>
+        <input
+          id="customer-email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          className={inputClass}
+        />
+      </FormField>
+      <FormField
+        label="Billing address"
+        htmlFor="customer-address"
+        required
+        error={fieldErrors.billingAddress}
+      >
+        <textarea
+          id="customer-address"
+          value={billingAddress}
+          onChange={(event) => setBillingAddress(event.target.value)}
+          className={textareaClass}
+        />
+      </FormField>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="GSTIN" htmlFor="customer-gstin" error={fieldErrors.gstin}>
+          <input
+            id="customer-gstin"
+            value={gstin}
+            onChange={(event) => setGstin(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+        <FormField label="State code" htmlFor="customer-state" error={fieldErrors.stateCode}>
+          <input
+            id="customer-state"
+            value={stateCode}
+            onChange={(event) => setStateCode(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Dispatch rule" htmlFor="customer-rule" error={fieldErrors.dispatchRule}>
+          <select
+            id="customer-rule"
+            value={dispatchRule}
+            onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
+            className={selectClass}
+          >
+            <option value="ADVANCE">ADVANCE</option>
+            <option value="FULL">FULL</option>
+            <option value="CREDIT">CREDIT</option>
+          </select>
+        </FormField>
+        {dispatchRule === "ADVANCE" ? (
+          <FormField
+            label="Advance % default"
+            htmlFor="customer-advance"
+            hint="Required when rule is ADVANCE"
+            error={fieldErrors.advancePctDefault}
+          >
+            <input
+              id="customer-advance"
+              type="text"
+              inputMode="decimal"
+              value={advancePctDefault}
+              onChange={(event) => setAdvancePctDefault(event.target.value)}
+              className={inputClass}
+              placeholder="e.g. 50"
+            />
+          </FormField>
+        ) : null}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Credit limit (₹)" htmlFor="customer-credit-limit" error={fieldErrors.creditLimit}>
+          <input
+            id="customer-credit-limit"
+            type="text"
+            inputMode="decimal"
+            value={creditLimit}
+            onChange={(event) => setCreditLimit(event.target.value)}
+            className={inputClass}
+            placeholder="e.g. 100000"
+          />
+        </FormField>
+        <FormField label="Credit days" htmlFor="customer-credit-days" error={fieldErrors.creditDays}>
+          <input
+            id="customer-credit-days"
+            type="number"
+            min={0}
+            step={1}
+            value={creditDays}
+            onChange={(event) => setCreditDays(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+      </div>
+      <FormField label="Notes" htmlFor="customer-notes" error={fieldErrors.notes}>
+        <textarea
+          id="customer-notes"
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          className={textareaClass}
+        />
+      </FormField>
+    </FormDrawer>
+  );
+}

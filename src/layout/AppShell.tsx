@@ -6,18 +6,25 @@ import type { Session } from "../lib/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { BrandLockup } from "../components/BrandLockup";
 import { Button } from "../components/Button";
+import { NotificationsBell } from "../components/NotificationsBell";
 import {
   AlertIcon,
   BoxIcon,
+  CheckIcon,
   CloseIcon,
+  DownloadIcon,
   FactoryIcon,
   FileTextIcon,
+  GridIcon,
   InboxIcon,
   LayersIcon,
   LogoutIcon,
+  MapPinIcon,
   MenuIcon,
   RedirectIcon,
+  ShieldIcon,
   SlidersIcon,
+  TruckIcon,
   UsersIcon,
 } from "../components/Icons";
 import { PageHeaderHostContext } from "./headerHost";
@@ -25,7 +32,10 @@ import { PageHeaderHostContext } from "./headerHost";
 interface NavItem {
   to: string;
   label: string;
-  permission: string;
+  /** Required permission flag; omit for always-visible items. */
+  permission?: string;
+  /** Visible when the user has any one of these permission flags. */
+  anyPermission?: string[];
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
 }
@@ -34,12 +44,30 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Website",
     items: [
+      { to: "/", label: "Dashboard", icon: GridIcon, end: true },
       { to: "/products", label: "Products", permission: "products.manage", icon: BoxIcon },
       { to: "/categories", label: "Categories", permission: "products.manage", icon: LayersIcon },
       { to: "/industries", label: "Industries", permission: "products.manage", icon: FactoryIcon },
       { to: "/enquiries", label: "Enquiries", permission: "enquiries.manage", icon: InboxIcon },
       { to: "/pages", label: "Pages", permission: "products.manage", icon: FileTextIcon },
       { to: "/redirects", label: "Redirects", permission: "products.manage", icon: RedirectIcon },
+    ],
+  },
+  {
+    label: "Sales",
+    items: [
+      { to: "/customers", label: "Customers", icon: UsersIcon },
+      { to: "/proformas", label: "PIs", icon: FileTextIcon },
+      { to: "/approvals", label: "Payment approvals", permission: "payments.approve", icon: CheckIcon },
+      {
+        to: "/dispatch",
+        label: "Dispatch",
+        anyPermission: ["dispatch.mark", "proformas.view_all"],
+        icon: TruckIcon,
+      },
+      { to: "/visits", label: "Visits", icon: MapPinIcon },
+      { to: "/audit", label: "Audit", permission: "reports.export", icon: ShieldIcon },
+      { to: "/exports", label: "Exports", permission: "reports.export", icon: DownloadIcon },
     ],
   },
   {
@@ -51,8 +79,14 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   },
 ];
 
+function navItemVisible(item: NavItem, permissions: string[]): boolean {
+  if (item.permission && !permissions.includes(item.permission)) return false;
+  if (item.anyPermission && !item.anyPermission.some((flag) => permissions.includes(flag))) return false;
+  return true;
+}
+
 function pageTitle(pathname: string): string {
-  if (pathname === "/") return "Home";
+  if (pathname === "/") return "Dashboard";
   if (pathname === "/products") return "Products";
   if (pathname === "/products/new") return "New product";
   if (pathname.startsWith("/products/")) return "Edit product";
@@ -61,6 +95,14 @@ function pageTitle(pathname: string): string {
   if (pathname === "/enquiries") return "Enquiries";
   if (pathname === "/pages") return "Pages";
   if (pathname === "/redirects") return "Redirects";
+  if (pathname === "/customers") return "Customers";
+  if (pathname.startsWith("/customers/")) return "Customer";
+  if (pathname === "/proformas") return "PIs";
+  if (pathname === "/approvals") return "Payment approvals";
+  if (pathname === "/dispatch") return "Dispatch";
+  if (pathname === "/visits") return "Visits";
+  if (pathname === "/audit") return "Audit";
+  if (pathname === "/exports") return "Exports";
   if (pathname === "/users") return "Users";
   if (pathname === "/settings") return "Settings";
   return "Excel Abrasives";
@@ -83,7 +125,7 @@ function SidebarNav({
   return (
     <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
       {NAV_GROUPS.map((group) => {
-        const visible = group.items.filter((item) => permissions.includes(item.permission));
+        const visible = group.items.filter((item) => navItemVisible(item, permissions));
         if (visible.length === 0) return null;
         return (
           <div key={group.label}>
@@ -304,6 +346,7 @@ export function AppShell() {
               ) : null}
               <div ref={setHeaderSlot} className="min-w-0 flex-1" />
             </div>
+            <NotificationsBell />
           </div>
         </header>
 

@@ -27,6 +27,7 @@ interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   formData?: FormData;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
 }
 
@@ -43,6 +44,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
   if (method !== "GET") {
     headers["X-Requested-With"] = "fetch";
+  }
+  if (options.headers) {
+    Object.assign(headers, options.headers);
   }
 
   let res: Response;
@@ -99,8 +103,12 @@ export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return apiRequest<T>(path, { method: "GET", signal });
 }
 
-export function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  return apiRequest<T>(path, { method: "POST", body });
+export function apiPost<T>(
+  path: string,
+  body?: unknown,
+  options: { headers?: Record<string, string> } = {},
+): Promise<T> {
+  return apiRequest<T>(path, { method: "POST", body, headers: options.headers });
 }
 
 export function apiPatch<T>(path: string, body?: unknown): Promise<T> {

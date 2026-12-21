@@ -39,7 +39,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   const nextParam = safeNextPath(searchParams.get("next"));
-  const target = nextParam ?? firstAllowedPath(permissions) ?? "/";
+  const target = nextParam ?? firstAllowedPath(permissions);
 
   if (isLoading) {
     return (
@@ -70,7 +70,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const authenticated = await login(email.trim(), password);
-      const next = nextParam ?? firstAllowedPath(authenticated.permissions) ?? "/";
+      const next = nextParam ?? firstAllowedPath(authenticated.permissions);
       navigate(next, { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err));
