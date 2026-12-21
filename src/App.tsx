@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./lib/auth";
 import { ToastProvider } from "./components/Toast";
-import { RequireAuth, RequirePermission } from "./components/RouteGuards";
+import { RequireAnyPermission, RequireAuth, RequirePermission } from "./components/RouteGuards";
 import { AppShell } from "./layout/AppShell";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/HomePage";
@@ -12,6 +12,11 @@ import { ProformasPage } from "./pages/ProformasPage";
 import { ProformaEditorPage } from "./pages/ProformaEditorPage";
 import { ProformaDetailPage } from "./pages/ProformaDetailPage";
 import { PayPage } from "./pages/PayPage";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { DispatchPage } from "./pages/DispatchPage";
+import { VisitsPage } from "./pages/VisitsPage";
+import { AuditPage } from "./pages/AuditPage";
+import { ExportsPage } from "./pages/ExportsPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { ProductEditorPage } from "./pages/ProductEditorPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
@@ -38,6 +43,39 @@ export default function App() {
                 <Route path="/proformas" element={<ProformasPage />} />
                 <Route path="/proformas/new" element={<ProformaEditorPage />} />
                 <Route path="/proformas/:id" element={<ProformaDetailPage />} />
+                <Route
+                  path="/approvals"
+                  element={
+                    <RequirePermission permission="payments.approve">
+                      <ApprovalsPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/dispatch"
+                  element={
+                    <RequireAnyPermission permissions={["dispatch.mark", "proformas.view_all"]}>
+                      <DispatchPage />
+                    </RequireAnyPermission>
+                  }
+                />
+                <Route path="/visits" element={<VisitsPage />} />
+                <Route
+                  path="/audit"
+                  element={
+                    <RequirePermission permission="reports.export">
+                      <AuditPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/exports"
+                  element={
+                    <RequirePermission permission="reports.export">
+                      <ExportsPage />
+                    </RequirePermission>
+                  }
+                />
                 <Route
                   path="/products"
                   element={

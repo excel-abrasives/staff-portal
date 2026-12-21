@@ -1911,3 +1911,8 @@
 .pub-preview .pv-footer__bottom .pv-mono {
   color: rgb(244 247 244 / 0.9);
 }
+
+/* Keep Leaflet's internal panes (z-index up to 800) inside the map's stacking context. */
+.leaflet-container {
+  z-index: 0;
+}

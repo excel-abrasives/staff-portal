@@ -135,6 +135,64 @@ export function apiDelete<T = void>(path: string): Promise<T> {
   return apiRequest<T>(path, { method: "DELETE" });
 }
 
+function errorFromEnvelope(
+  status: number,
+  data: unknown,
+  fallbackMessage: string,
+): ApiError {
+  const envelope = (data as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | null)?.error;
+  return new ApiError(
+    status,
+    envelope?.code ?? `HTTP_${status}`,
+    envelope?.message ?? fallbackMessage,
+    envelope?.details,
+  );
+}
+
+/**
+ * Download a file from an authenticated endpoint (e.g. /exports/:resource.csv).
+ * Parses the JSON error envelope on failure and triggers the global 401 handler.
+ */
+export async function apiDownload(path: string, filename: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      credentials: "include",
+      headers: { Accept: "text/csv" },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError(
+      0,
+      "NETWORK_ERROR",
+      "Could not reach the server. Check your connection and try again.",
+    );
+  }
+
+  if (!res.ok) {
+    let data: unknown = null;
+    try {
+      const text = await res.text();
+      if (text) data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+    const error = errorFromEnvelope(res.status, data, `Download failed (${res.status})`);
+    if (res.status === 401) unauthorizedHandler?.();
+    throw error;
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 /** Human-readable message from any thrown value (never [object Object]). */
 export function apiErrorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;

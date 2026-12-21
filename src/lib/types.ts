@@ -663,6 +663,79 @@ export interface Payment {
   createdAt: string;
 }
 
+export interface PaymentRow {
+  id: string;
+  proformaId: string;
+  piNo: string | null;
+  customerId: string;
+  customerName: string;
+  amount: string;
+  mode: PaymentMode;
+  reference: string | null;
+  paidOn: string;
+  source: string;
+  status: string;
+  createdBy: { id: string; name: string } | null;
+  approvedBy: { id: string; name: string } | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+export interface DispatchItem {
+  proforma: ProformaDetail;
+  customer: { id: string; name: string; mobile: string };
+  paid: { approvedTotal: string; requiredAmount: string; gateMet: boolean };
+}
+
+export interface DispatchWaitingItem extends DispatchItem {
+  gateReason: string;
+}
+
+export interface VisitPhoto {
+  id: string;
+  takenAtDevice: string;
+  lat: number;
+  lng: number;
+  accuracyM: number | null;
+  deviceId: string;
+  width: number;
+  height: number;
+  bytes: number;
+  sha256: string;
+  receivedAt: string;
+  fileUrl: string;
+}
+
+export interface VisitDetail {
+  id: string;
+  exec: { id: string; name: string };
+  customerId: string | null;
+  placeName: string;
+  lat: number;
+  lng: number;
+  accuracyM: number | null;
+  notes: string | null;
+  checkedInAt: string;
+  checkedOutAt: string | null;
+  receivedAt: string;
+  createdAt: string;
+  photos: VisitPhoto[];
+}
+
+export interface AuditLogItem {
+  id: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  meta: Record<string, unknown> | null;
+  ip: string | null;
+  createdAt: string;
+}
+
 export interface PublicSiteCompany {
   name: string;
   legalName: string;

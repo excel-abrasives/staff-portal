@@ -50,3 +50,18 @@ export function RequirePermission({
   }
   return <>{children}</>;
 }
+
+/** Guard for routes open to users holding any one of the listed permissions. */
+export function RequireAnyPermission({
+  permissions: required,
+  children,
+}: {
+  permissions: string[];
+  children: ReactNode;
+}) {
+  const { hasPermission, permissions } = useAuth();
+  if (!required.some((flag) => hasPermission(flag))) {
+    return <ForbiddenState permission={required.join(" or ")} homePath={firstAllowedPath(permissions)} />;
+  }
+  return <>{children}</>;
+}
