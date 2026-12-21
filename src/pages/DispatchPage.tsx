@@ -6,11 +6,14 @@ import {
   apiGet,
   apiPost,
   ApiError,
+  isAmbiguousApiError,
   isApiErrorStatus,
   parseFieldErrors,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { parseIstLocalDateTime } from "../lib/date";
 import { formatIST, nullIfBlank } from "../lib/format";
+import { invalidateCustomerRelated } from "../lib/invalidate";
 import { formatINR, formatPercent } from "../lib/money";
 import { firstAllowedPath } from "../lib/permissions";
 import type {
@@ -82,7 +85,7 @@ function MarkDispatchDrawer({ item, onClose }: { item: DispatchItem; onClose: ()
     setFormError(null);
 
     const localErrors: Record<string, string> = {};
-    const parsedDate = dispatchedAt.trim() === "" ? null : new Date(dispatchedAt);
+    const parsedDate = dispatchedAt.trim() === "" ? null : parseIstLocalDateTime(dispatchedAt);
     if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
       localErrors.dispatchedAt = "Choose the dispatch date and time.";
     }
@@ -107,6 +110,7 @@ function MarkDispatchDrawer({ item, onClose }: { item: DispatchItem; onClose: ()
       void queryClient.invalidateQueries({ queryKey: ["proformas"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["proforma", proforma.id] });
+      invalidateCustomerRelated(queryClient, item.customer.id);
       toast.show(`PI ${proforma.piNo ?? "—"} marked dispatched`);
       onClose();
     } catch (err) {
@@ -126,7 +130,15 @@ function MarkDispatchDrawer({ item, onClose }: { item: DispatchItem; onClose: ()
         void queryClient.invalidateQueries({ queryKey: ["proformas"] });
         void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
         void queryClient.invalidateQueries({ queryKey: ["proforma", proforma.id] });
+        invalidateCustomerRelated(queryClient, item.customer.id);
       } else {
+        if (isAmbiguousApiError(err)) {
+          void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
+          void queryClient.invalidateQueries({ queryKey: ["proformas"] });
+          void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+          void queryClient.invalidateQueries({ queryKey: ["proforma", proforma.id] });
+          invalidateCustomerRelated(queryClient, item.customer.id);
+        }
         const parsed = parseFieldErrors(err, DISPATCH_FIELDS);
         setFieldErrors(parsed.fieldErrors);
         setFormError(
@@ -226,7 +238,7 @@ export function DispatchPage() {
 
   const queueQuery = useQuery({
     queryKey: ["dispatch", "queue"],
-    queryFn: () => apiGet<{ items: DispatchItem[] }>("/dispatch/queue"),
+    queryFn: ({ signal }) => apiGet<{ items: DispatchItem[] }>("/dispatch/queue", signal),
     refetchInterval: 45_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -234,7 +246,7 @@ export function DispatchPage() {
 
   const waitingQuery = useQuery({
     queryKey: ["dispatch", "waiting"],
-    queryFn: () => apiGet<{ items: DispatchWaitingItem[] }>("/dispatch/waiting"),
+    queryFn: ({ signal }) => apiGet<{ items: DispatchWaitingItem[] }>("/dispatch/waiting", signal),
     refetchInterval: 45_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -343,6 +355,7 @@ export function DispatchPage() {
           size="sm"
           disabled={!canDispatch}
           disabledReason={!canDispatch ? "Requires dispatch.mark" : undefined}
+          aria-describedby={!canDispatch ? "dispatch-permission-hint" : undefined}
           onClick={() => setTarget(item)}
         >
           Mark dispatched
@@ -406,6 +419,11 @@ export function DispatchPage() {
         }
         className="mb-4"
       >
+        {!canDispatch ? (
+          <p id="dispatch-permission-hint" className="mb-3 text-xs leading-relaxed text-muted">
+            Mark dispatched requires the <span className="font-mono">dispatch.mark</span> permission.
+          </p>
+        ) : null}
         {queueQuery.isLoading ? (
           <LoadingSkeleton label="Loading dispatch queue…" />
         ) : queueQuery.isError ? (

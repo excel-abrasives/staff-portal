@@ -33,12 +33,12 @@ export interface PreviewChrome {
 export function usePreviewChrome(): PreviewChrome {
   const siteQuery = useQuery({
     queryKey: ["preview-site-info"],
-    queryFn: () => apiGet<PreviewSiteInfo>("/public/site"),
+    queryFn: ({ signal }) => apiGet<PreviewSiteInfo>("/public/site", signal),
     staleTime: 5 * 60_000,
   });
   const productsQuery = useQuery({
     queryKey: ["preview-product-list"],
-    queryFn: fetchAllProducts,
+    queryFn: ({ signal }) => fetchAllProducts(signal),
     staleTime: 60_000,
   });
   return {

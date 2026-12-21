@@ -69,7 +69,7 @@ const SETTINGS_SUBTITLE = "Company details, contact information, payment, PI num
 export function SettingsPage() {
   const query = useQuery({
     queryKey: ["settings"],
-    queryFn: () => apiGet<SettingsData>("/settings"),
+    queryFn: ({ signal }) => apiGet<SettingsData>("/settings", signal),
   });
 
   if (query.isLoading) {
@@ -382,6 +382,9 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
                   disabledReason={
                     form.enquiryRecipients.length <= 1 ? "At least one recipient is required" : undefined
                   }
+                  aria-describedby={
+                    form.enquiryRecipients.length <= 1 ? "settings-recipient-min-hint" : undefined
+                  }
                   onClick={() =>
                     setForm((previous) => ({
                       ...previous,
@@ -393,6 +396,11 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
                 </Button>
               </div>
             ))}
+            {form.enquiryRecipients.length <= 1 ? (
+              <p id="settings-recipient-min-hint" className="text-xs text-muted">
+                At least one recipient is required.
+              </p>
+            ) : null}
             {recipientError ? <FieldError>{recipientError}</FieldError> : null}
             <div>
               <Button

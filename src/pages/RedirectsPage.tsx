@@ -23,7 +23,7 @@ export function RedirectsPage() {
 
   const query = useQuery({
     queryKey: ["admin-redirects"],
-    queryFn: () => apiGet<Paged<RedirectRow>>("/admin/redirects"),
+    queryFn: ({ signal }) => apiGet<Paged<RedirectRow>>("/admin/redirects", signal),
   });
 
   const redirects = query.data?.items ?? [];

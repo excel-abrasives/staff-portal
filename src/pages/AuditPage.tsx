@@ -29,7 +29,7 @@ export function AuditPage() {
 
   const query = useInfiniteQuery({
     queryKey: ["audit-log", { action, entityType, entityId, actorId, from, to }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (action) params.set("action", action);
       if (entityType) params.set("entityType", entityType);
@@ -38,7 +38,7 @@ export function AuditPage() {
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<AuditLogItem>>(`/audit-log?${params.toString()}`);
+      return apiGet<Paged<AuditLogItem>>(`/audit-log?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

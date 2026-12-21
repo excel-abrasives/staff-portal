@@ -55,7 +55,7 @@ export function UsersPage() {
 
   const query = useQuery({
     queryKey: ["users"],
-    queryFn: () => apiGet<Paged<User>>("/users"),
+    queryFn: ({ signal }) => apiGet<Paged<User>>("/users", signal),
   });
 
   const users = query.data?.items ?? [];
@@ -167,49 +167,65 @@ export function UsersPage() {
       className: "whitespace-nowrap",
       cell: (user) => {
         const isSelf = currentUser?.id === user.id;
+        const selfHintId = `user-self-hint-${user.id}`;
+        const activeHintId = `user-active-hint-${user.id}`;
         return (
-          <div className="flex flex-wrap gap-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<KeyIcon className="h-3.5 w-3.5 shrink-0" />}
-              onClick={() => resetPassword.request(user)}
-            >
-              Reset password
-            </Button>
-            {user.isActive ? (
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap gap-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<KeyIcon className="h-3.5 w-3.5 shrink-0" />}
+                onClick={() => resetPassword.request(user)}
+              >
+                Reset password
+              </Button>
+              {user.isActive ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-danger"
+                  icon={<BanIcon className="h-3.5 w-3.5 shrink-0" />}
+                  disabled={isSelf}
+                  disabledReason={isSelf ? "You cannot deactivate your own account" : undefined}
+                  aria-describedby={isSelf ? selfHintId : undefined}
+                  onClick={() => toggleUser.request({ user, nextActive: false })}
+                >
+                  Deactivate
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<CheckIcon className="h-3.5 w-3.5 shrink-0" />}
+                  onClick={() => toggleUser.request({ user, nextActive: true })}
+                >
+                  Reactivate
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
                 className="text-danger"
-                icon={<BanIcon className="h-3.5 w-3.5 shrink-0" />}
-                disabled={isSelf}
-                disabledReason={isSelf ? "You cannot deactivate your own account" : undefined}
-                onClick={() => toggleUser.request({ user, nextActive: false })}
+                icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
+                disabled={user.isActive}
+                disabledReason={user.isActive ? "Deactivate the user before deleting" : undefined}
+                aria-describedby={user.isActive ? activeHintId : undefined}
+                onClick={() => deleteUser.request(user)}
               >
-                Deactivate
+                Delete
               </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<CheckIcon className="h-3.5 w-3.5 shrink-0" />}
-                onClick={() => toggleUser.request({ user, nextActive: true })}
-              >
-                Reactivate
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-danger"
-              icon={<TrashIcon className="h-3.5 w-3.5 shrink-0" />}
-              disabled={user.isActive}
-              disabledReason={user.isActive ? "Deactivate the user before deleting" : undefined}
-              onClick={() => deleteUser.request(user)}
-            >
-              Delete
-            </Button>
+            </div>
+            {isSelf && user.isActive ? (
+              <p id={selfHintId} className="text-[11px] text-muted">
+                You cannot deactivate your own account.
+              </p>
+            ) : null}
+            {user.isActive ? (
+              <p id={activeHintId} className="text-[11px] text-muted">
+                Deactivate the user before deleting.
+              </p>
+            ) : null}
           </div>
         );
       },
@@ -394,13 +410,20 @@ function UserDrawer({
   const [role, setRole] = useState<string>(user?.role ?? "EDITOR");
   const [isActive, setIsActive] = useState(user?.isActive ?? true);
   const [permissions, setPermissions] = useState<string[]>(() =>
-    user ? user.permissions.filter((flag) => (ALL_PERMISSIONS as readonly string[]).includes(flag)) : [],
+    user && user.role !== "ADMIN"
+      ? user.permissions.filter((flag) => (ALL_PERMISSIONS as readonly string[]).includes(flag))
+      : [],
   );
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const isAdminRole = role === "ADMIN";
+
+  const handleRoleChange = (nextRole: string) => {
+    if (role === "ADMIN" && nextRole !== "ADMIN") setPermissions([]);
+    setRole(nextRole);
+  };
 
   const togglePermission = (flag: string, checked: boolean) => {
     setPermissions((previous) =>
@@ -467,7 +490,7 @@ function UserDrawer({
           <input id="user-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
         </FormField>
         <FormField label="Role" htmlFor="user-role" required error={fieldErrors.role}>
-          <select id="user-role" value={role} onChange={(event) => setRole(event.target.value)} className={selectClass}>
+          <select id="user-role" value={role} onChange={(event) => handleRoleChange(event.target.value)} className={selectClass}>
             {ROLES.map((item) => (
               <option key={item} value={item}>
                 {item}

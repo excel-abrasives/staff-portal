@@ -23,6 +23,72 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 /** Auth endpoints whose 401s are handled by their own screens, not the global redirect. */
 const LOCAL_401_PATHS = ["/auth/login", "/auth/me", "/auth/logout", "/auth/change-password"];
 
+const REQUEST_TIMEOUT_MS = 20_000;
+const TIMEOUT_MESSAGE = "The server took too long to respond. Try again.";
+
+interface RequestSignal {
+  signal: AbortSignal;
+  timedOut: () => boolean;
+  cleanup: () => void;
+}
+
+/** Combine the caller's abort signal with a default request timeout (with a fallback when AbortSignal.any/timeout are unavailable). */
+function createRequestSignal(callerSignal: AbortSignal | undefined): RequestSignal {
+  let timedOut = false;
+  let timeoutSignal: AbortSignal;
+  let clearTimer: (() => void) | undefined;
+
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  } else {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+    timeoutSignal = controller.signal;
+    clearTimer = () => clearTimeout(timer);
+  }
+  timeoutSignal.addEventListener(
+    "abort",
+    () => {
+      timedOut = true;
+    },
+    { once: true },
+  );
+
+  let signal: AbortSignal;
+  if (!callerSignal) {
+    signal = timeoutSignal;
+  } else if (typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function") {
+    signal = AbortSignal.any([callerSignal, timeoutSignal]);
+  } else {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (callerSignal.aborted || timeoutSignal.aborted) controller.abort();
+    else {
+      callerSignal.addEventListener("abort", abort, { once: true });
+      timeoutSignal.addEventListener("abort", abort, { once: true });
+    }
+    signal = controller.signal;
+  }
+
+  return { signal, timedOut: () => timedOut, cleanup: () => clearTimer?.() };
+}
+
+function toRequestError(err: unknown, timedOut: boolean): unknown {
+  if (timedOut || (err instanceof DOMException && err.name === "TimeoutError")) {
+    return new ApiError(0, "TIMEOUT", TIMEOUT_MESSAGE);
+  }
+  if (err instanceof DOMException && err.name === "AbortError") return err;
+  if (err instanceof Error && err.name === "AbortError") return err;
+  return new ApiError(
+    0,
+    "NETWORK_ERROR",
+    "Could not reach the server. Check your connection and try again.",
+  );
+}
+
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
@@ -51,27 +117,24 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     Object.assign(headers, options.headers);
   }
 
+  const requestSignal = createRequestSignal(options.signal);
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`/api/v1${path}`, {
       method,
       headers,
       body,
       credentials: "include",
-      signal: options.signal,
+      signal: requestSignal.signal,
     });
+    if (res.status === 204) return undefined as T;
+    text = await res.text();
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError(
-      0,
-      "NETWORK_ERROR",
-      "Could not reach the server. Check your connection and try again.",
-    );
+    throw toRequestError(err, requestSignal.timedOut());
+  } finally {
+    requestSignal.cleanup();
   }
-
-  if (res.status === 204) return undefined as T;
-
-  const text = await res.text();
   let data: unknown = null;
   if (text) {
     try {
@@ -153,20 +216,19 @@ function errorFromEnvelope(
  * Download a file from an authenticated endpoint (e.g. /exports/:resource.csv).
  * Parses the JSON error envelope on failure and triggers the global 401 handler.
  */
-export async function apiDownload(path: string, filename: string): Promise<void> {
+export async function apiDownload(path: string, filename: string, signal?: AbortSignal): Promise<void> {
+  const requestSignal = createRequestSignal(signal);
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       credentials: "include",
       headers: { Accept: "text/csv" },
+      signal: requestSignal.signal,
     });
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError(
-      0,
-      "NETWORK_ERROR",
-      "Could not reach the server. Check your connection and try again.",
-    );
+    throw toRequestError(err, requestSignal.timedOut());
+  } finally {
+    requestSignal.cleanup();
   }
 
   if (!res.ok) {
@@ -259,4 +321,9 @@ export function parseFieldErrors(
 
 export function isApiErrorStatus(err: unknown, status: number): boolean {
   return err instanceof ApiError && err.status === status;
+}
+
+/** True for network/timeout/5xx failures where the mutation may have reached the server. */
+export function isAmbiguousApiError(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status === 0 || err.status >= 500;
 }

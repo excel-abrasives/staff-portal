@@ -9,6 +9,7 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { DataTable, type Column } from "../components/DataTable";
+import { ErrorBanner } from "../components/ErrorBanner";
 import { GlassCard } from "../components/GlassCard";
 import { ImagePreview } from "../components/ImageInput";
 import { IconInput, selectClass } from "../components/FormField";
@@ -31,18 +32,18 @@ export function ProductsPage() {
 
   const categoriesQuery = useQuery({
     queryKey: ["admin-categories"],
-    queryFn: () => apiGet<Paged<Category>>("/admin/categories"),
+    queryFn: ({ signal }) => apiGet<Paged<Category>>("/admin/categories", signal),
   });
 
   const productsQuery = useInfiniteQuery({
     queryKey: ["admin-products", { q: debouncedSearch, category, onSite }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
       if (debouncedSearch) params.set("q", debouncedSearch);
       if (category) params.set("category", category);
       if (onSite) params.set("onSite", onSite);
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<ProductListItem>>(`/admin/products?${params.toString()}`);
+      return apiGet<Paged<ProductListItem>>(`/admin/products?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -249,7 +250,7 @@ export function ProductsPage() {
 
       {productsQuery.isLoading ? (
         <LoadingSkeleton label="Loading products…" />
-      ) : productsQuery.isError ? (
+      ) : productsQuery.isError && !productsQuery.isFetchNextPageError ? (
         <QueryErrorState
           title="Couldn't load products"
           error={productsQuery.error}
@@ -291,22 +292,36 @@ export function ProductsPage() {
               )
             }
           />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="font-mono text-[11px] text-muted">
-              Loaded <span className="tabular-nums">{items.length}</span> product{items.length === 1 ? "" : "s"}
-              {!productsQuery.hasNextPage && items.length > 0 ? " — end of list" : ""}
-            </p>
-            {productsQuery.hasNextPage ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={productsQuery.isFetchingNextPage}
-                onClick={() => void productsQuery.fetchNextPage()}
+          {productsQuery.isFetchNextPageError ? (
+            <div className="mt-3">
+              <ErrorBanner
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => void productsQuery.fetchNextPage()}>
+                    Retry
+                  </Button>
+                }
               >
-                {productsQuery.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            ) : null}
-          </div>
+                Couldn&apos;t load more products — {apiErrorMessage(productsQuery.error)}
+              </ErrorBanner>
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="font-mono text-[11px] text-muted">
+                Loaded <span className="tabular-nums">{items.length}</span> product{items.length === 1 ? "" : "s"}
+                {!productsQuery.hasNextPage && items.length > 0 ? " — end of list" : ""}
+              </p>
+              {productsQuery.hasNextPage ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={productsQuery.isFetchingNextPage}
+                  onClick={() => void productsQuery.fetchNextPage()}
+                >
+                  {productsQuery.isFetchingNextPage ? "Loading…" : "Load more"}
+                </Button>
+              ) : null}
+            </div>
+          )}
         </>
       )}
     </div>

@@ -123,7 +123,15 @@ export function computePreviewTotals(items: ProformaItemDraft[]): PreviewTotals 
     const qty = parseQtyMilli(item.qty);
     const rate = parseMoneyPaise(item.rate);
     const pct = parseMoneyPaise(item.taxPct);
-    if (qty === null || rate === null || pct === null) {
+    if (
+      qty === null ||
+      rate === null ||
+      pct === null ||
+      qty <= 0n ||
+      rate < 0n ||
+      pct < 0n ||
+      pct > 10000n
+    ) {
       valid = false;
       continue;
     }

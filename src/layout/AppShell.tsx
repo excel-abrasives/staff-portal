@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from "react";
+import { useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { canSeePermission } from "../lib/permissions";
+import { useDialogFocus } from "../lib/useDialogFocus";
 import { useLogout } from "../lib/useLogout";
 import type { Session } from "../lib/types";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
@@ -80,9 +82,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 ];
 
 function navItemVisible(item: NavItem, permissions: string[]): boolean {
-  if (item.permission && !permissions.includes(item.permission)) return false;
-  if (item.anyPermission && !item.anyPermission.some((flag) => permissions.includes(flag))) return false;
-  return true;
+  return canSeePermission(permissions, item);
 }
 
 function pageTitle(pathname: string): string {
@@ -245,19 +245,14 @@ export function AppShell() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   const [headerPresent, setHeaderPresent] = useState(false);
+  const navPanelRef = useRef<HTMLElement>(null);
 
   const headerHost = useMemo(
     () => ({ slot: headerSlot, setPresent: setHeaderPresent }),
     [headerSlot],
   );
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setNavOpen(false);
-    };
-    if (navOpen) document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [navOpen]);
+  useDialogFocus(navOpen, navPanelRef, () => setNavOpen(false));
 
   // Close the mobile drawer on navigation.
   const [lastPath, setLastPath] = useState(location.pathname);
@@ -275,6 +270,12 @@ export function AppShell() {
 
   return (
     <div className="portal-canvas bg-fixed min-h-screen text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:inline-flex focus:items-center focus:rounded-control focus:border focus:border-border focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-focus"
+      >
+        Skip to content
+      </a>
       <aside className="theme-dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-sidebar lg:flex">
         <div className="shrink-0 border-b border-line">
           <Brand />
@@ -298,10 +299,12 @@ export function AppShell() {
           }}
         >
           <aside
+            ref={navPanelRef}
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"
-            className="theme-dark flex h-full w-64 max-w-[82vw] flex-col border-r border-line bg-sidebar shadow-[24px_0_48px_-24px_rgba(0,0,0,0.65)]"
+            tabIndex={-1}
+            className="theme-dark flex h-full w-64 max-w-[82vw] flex-col border-r border-line bg-sidebar shadow-[24px_0_48px_-24px_rgba(0,0,0,0.65)] focus:outline-none"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-line">
               <div className="min-w-0 flex-1">
@@ -352,7 +355,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 py-5 focus:outline-none sm:px-6 lg:px-8">
           {user?.mustChangePassword ? (
             <div
               role="status"

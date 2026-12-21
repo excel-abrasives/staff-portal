@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent } from "react";
 import { apiErrorMessage, apiRequest } from "../lib/api";
 import { imageSrc } from "../lib/image";
 import type { UploadResult } from "../lib/types";
@@ -26,6 +26,7 @@ export function ImageUploadButton({
   disabledReason,
 }: ImageUploadButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const reasonId = `${useId()}-disabled-reason`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,11 +63,18 @@ export function ImageUploadButton({
         loading={busy}
         disabled={disabled}
         disabledReason={disabledReason}
+        aria-describedby={disabled && disabledReason ? reasonId : undefined}
         onClick={() => inputRef.current?.click()}
       >
         {busy ? "Uploading…" : label}
       </Button>
-      <span className="text-xs text-muted">JPEG, PNG or WebP · max 8 MB</span>
+      {disabled && disabledReason ? (
+        <span id={reasonId} className="text-xs text-muted">
+          {disabledReason}
+        </span>
+      ) : (
+        <span className="text-xs text-muted">JPEG, PNG or WebP · max 8 MB</span>
+      )}
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );

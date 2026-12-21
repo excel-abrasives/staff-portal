@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, apiErrorMessage, apiGet, apiPost, isApiErrorStatus } from "../lib/api";
+import {
+  ApiError,
+  apiErrorMessage,
+  apiFieldErrors,
+  apiGet,
+  apiPost,
+  isApiErrorStatus,
+} from "../lib/api";
 import { formatINR } from "../lib/money";
 import { downloadProformaPdf, proformaPdfFilename } from "../lib/pdf";
 import type { PayPageData, PayPiData } from "../lib/types";
@@ -25,8 +32,8 @@ export function PayPage() {
 
   const query = useQuery({
     queryKey: ["public-pay", token],
-    queryFn: () =>
-      apiGet<PayPageData>(`/public/pay/${encodeURIComponent(token)}`, undefined, {
+    queryFn: ({ signal }) =>
+      apiGet<PayPageData>(`/public/pay/${encodeURIComponent(token)}`, signal, {
         skipAuthRedirect: true,
       }),
     enabled: Boolean(token),
@@ -103,14 +110,27 @@ export function PayPage() {
       await query.refetch();
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 400 && err.details && Boolean(err.details.turnstileToken)) {
-          setClaimError("Verification failed — please retry");
+        if (err.status === 400 && err.details) {
+          const fieldMessages = apiFieldErrors(err);
+          const knownLabels: Record<string, string> = {
+            name: "Name",
+            reference: "Reference",
+          };
+          const parts: string[] = [];
+          if (fieldMessages._root) parts.push(fieldMessages._root);
+          if (fieldMessages.turnstileToken) parts.push("Verification failed — please retry");
+          for (const [key, message] of Object.entries(fieldMessages)) {
+            if (key === "_root" || key === "turnstileToken") continue;
+            parts.push(knownLabels[key] ? `${knownLabels[key]}: ${message}` : `${key}: ${message}`);
+          }
+          setClaimError(parts.length > 0 ? parts.join("; ") : err.message);
         } else {
           setClaimError(err.message);
         }
-        if (err.status === 409) void query.refetch();
+        if (err.status === 0 || err.status === 409 || err.status >= 500) void query.refetch();
       } else {
         setClaimError(apiErrorMessage(err));
+        void query.refetch();
       }
       setTurnstileToken(undefined);
       setTurnstileReset((value) => value + 1);
@@ -162,8 +182,11 @@ export function PayPage() {
 
   const isCancelled = data.status === "CANCELLED";
   const isPaidFull = data.paidStatus === "FULLY_PAID" || data.amountDue === "0.00";
-  const queryString = data.upiUri ? extractUpiQuery(data.upiUri) : "";
-  const appLinks = data.upiUri
+  const upiUri = data.upiUri && data.upiUri.startsWith("upi://pay?") ? data.upiUri : null;
+  const qrDataUrl =
+    data.qrDataUrl && data.qrDataUrl.startsWith("data:image/png;base64,") ? data.qrDataUrl : null;
+  const queryString = upiUri ? extractUpiQuery(upiUri) : "";
+  const appLinks = upiUri
     ? [
         { label: "GPay", href: `gpay://upi/pay?${queryString}` },
         { label: "PhonePe", href: `phonepe://pay?${queryString}` },
@@ -243,7 +266,7 @@ export function PayPage() {
               </dl>
             </section>
 
-            {!isPaidFull && data.upiUri ? (
+            {!isPaidFull && upiUri ? (
               <section
                 aria-labelledby="pay-upi-heading"
                 className="mt-4 rounded-card border border-border bg-surface p-5"
@@ -251,15 +274,15 @@ export function PayPage() {
                 <h2 id="pay-upi-heading" className="text-[15px] font-semibold text-ink">
                   Pay with UPI
                 </h2>
-                {data.qrDataUrl ? (
+                {qrDataUrl ? (
                   <img
-                    src={data.qrDataUrl}
+                    src={qrDataUrl}
                     alt={`UPI QR code to pay ${formatINR(data.amountDue)} to ${data.companyName || "Excel Abrasives"}`}
                     className="mx-auto mt-4 h-auto w-full max-w-[220px] rounded-control border border-border bg-white p-2"
                   />
                 ) : null}
                 <div className="mt-4 flex flex-col gap-2">
-                  <a href={data.upiUri} className={buttonClass("primary", "md", "w-full")}>
+                  <a href={upiUri} className={buttonClass("primary", "md", "w-full")}>
                     Pay with UPI app
                   </a>
                   <div className="grid grid-cols-3 gap-2">
@@ -273,7 +296,7 @@ export function PayPage() {
               </section>
             ) : null}
 
-            {!isPaidFull && !data.upiUri ? (
+            {!isPaidFull && !upiUri ? (
               <section className="mt-4 rounded-card border border-border bg-surface p-5">
                 <p className="rounded-control border border-border bg-surface-2 px-3 py-2.5 text-sm leading-relaxed text-muted">
                   Online UPI payment is not configured for this company — contact Excel Abrasives.
@@ -320,10 +343,13 @@ export function PayPage() {
                         className="w-full"
                         disabled
                         disabledReason="Awaiting confirmation from Excel Abrasives"
+                        aria-describedby="pay-awaiting-hint"
                       >
                         I&apos;ve paid
                       </Button>
-                      <p className="text-xs text-muted">Awaiting confirmation from Excel Abrasives</p>
+                      <p id="pay-awaiting-hint" className="text-xs text-muted">
+                        Awaiting confirmation from Excel Abrasives
+                      </p>
                     </div>
                   </>
                 ) : data.canClaim ? (
@@ -340,6 +366,7 @@ export function PayPage() {
                         onChange={(event) => setName(event.target.value)}
                         autoComplete="name"
                         placeholder="Your name"
+                        maxLength={160}
                         className={inputClass}
                       />
                     </FormField>
@@ -350,6 +377,7 @@ export function PayPage() {
                         value={reference}
                         onChange={(event) => setReference(event.target.value)}
                         placeholder="UPI / bank reference (UTR)"
+                        maxLength={120}
                         className={inputClass}
                       />
                     </FormField>

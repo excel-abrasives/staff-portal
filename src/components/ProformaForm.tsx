@@ -57,7 +57,7 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
 
   const customersQuery = useQuery({
     queryKey: ["customers", "options"],
-    queryFn: fetchAllCustomers,
+    queryFn: ({ signal }) => fetchAllCustomers(signal),
     staleTime: 60_000,
   });
 
@@ -308,12 +308,17 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
       </SectionCard>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {missingHint ? <p className="text-xs text-muted">{missingHint}</p> : null}
+        {missingHint ? (
+          <p id="proforma-save-hint" className="text-xs text-muted">
+            {missingHint}
+          </p>
+        ) : null}
         <Button
           type="submit"
           loading={saving}
           disabled={!customerId || items.length === 0}
           disabledReason={missingHint ?? undefined}
+          aria-describedby={missingHint ? "proforma-save-hint" : undefined}
           icon={<SaveIcon className="h-4 w-4 shrink-0" />}
         >
           {mode === "create" ? "Create draft" : "Save draft"}

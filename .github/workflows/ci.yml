@@ -44,6 +44,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: portal-dist-publish
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -65,6 +68,8 @@ jobs:
           # Origin the seeded /images/... assets are served from (public site).
           # Repo variable PUBLIC_SITE_URL overrides; defaults to the production domain.
           VITE_PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://www.excelabrasive.com' }}
+          # Public Cloudflare Turnstile site key (repo variable TURNSTILE_SITE_KEY).
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '' }}
         run: npm run build
 
       - name: Publish dist to portal-dist branch

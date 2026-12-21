@@ -12,9 +12,11 @@ import { LoadingSkeleton } from "../components/States";
 
 function safeNextPath(raw: string | null): string | null {
   if (!raw) return null;
-  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
-  if (raw === "/login" || raw.startsWith("/login?")) return null;
-  return raw;
+  const value = raw.trim();
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.includes("://")) return "/";
+  if (value === "/login" || value.startsWith("/login?") || value.startsWith("/login#")) return null;
+  return value;
 }
 
 const bannerBackground: CSSProperties = {

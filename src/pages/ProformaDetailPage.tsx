@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   apiDelete,
   apiErrorMessage,
   apiGet,
   apiPost,
+  isAmbiguousApiError,
   isApiErrorStatus,
   parseFieldErrors,
 } from "../lib/api";
 import { formatDateOnly, todayIstDate } from "../lib/date";
 import { formatIST, nullIfBlank } from "../lib/format";
+import { invalidateCustomerRelated } from "../lib/invalidate";
 import {
   decimalOrNull,
   formatINR,
@@ -90,6 +92,18 @@ function newIdempotencyKey(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+function invalidateAfterProformaChange(
+  queryClient: QueryClient,
+  detail: ProformaDetail,
+  options: { dispatch?: boolean } = {},
+): void {
+  void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
+  void queryClient.invalidateQueries({ queryKey: ["proformas"] });
+  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  invalidateCustomerRelated(queryClient, detail.customer.id);
+  if (options.dispatch) void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
+}
+
 function buildPdfData(detail: ProformaDetail, company: PublicSiteInfo["company"]): ProformaPdfData {
   return {
     company: {
@@ -158,14 +172,14 @@ export function ProformaDetailPage() {
 
   const detailQuery = useQuery({
     queryKey: ["proforma", id],
-    queryFn: () => apiGet<ProformaDetail>(`/proformas/${id}`),
+    queryFn: ({ signal }) => apiGet<ProformaDetail>(`/proformas/${id}`, signal),
     enabled: Boolean(id),
   });
 
   const detail = detailQuery.data;
   const revisionsQuery = useQuery({
     queryKey: ["proforma-revisions", id],
-    queryFn: () => apiGet<{ items: ProformaRevision[] }>(`/proformas/${id}/revisions`),
+    queryFn: ({ signal }) => apiGet<{ items: ProformaRevision[] }>(`/proformas/${id}/revisions`, signal),
     enabled: Boolean(id) && Boolean(detail) && detail?.status !== "DRAFT",
   });
 
@@ -183,7 +197,7 @@ export function ProformaDetailPage() {
   const downloadPdfFor = async (target: ProformaDetail) => {
     const site = await queryClient.fetchQuery({
       queryKey: ["public-site-company"],
-      queryFn: () => apiGet<PublicSiteInfo>("/public/site"),
+      queryFn: ({ signal }) => apiGet<PublicSiteInfo>("/public/site", signal),
       staleTime: 5 * 60_000,
     });
     await downloadProformaPdf(buildPdfData(target, site.company), proformaPdfFilename(target.piNo));
@@ -209,12 +223,13 @@ export function ProformaDetailPage() {
     try {
       const issued = await apiPost<ProformaDetail>(`/proformas/${detail.id}/issue`);
       queryClient.setQueryData(["proforma", detail.id], issued);
-      void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
-      void queryClient.invalidateQueries({ queryKey: ["proformas"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      invalidateAfterProformaChange(queryClient, issued, { dispatch: true });
       toast.show(issued.piNo ? `PI issued — ${issued.piNo}` : "PI issued");
       setIssueOpen(false);
     } catch (err) {
+      if (isAmbiguousApiError(err)) {
+        invalidateAfterProformaChange(queryClient, detail, { dispatch: true });
+      }
       setIssueError(apiErrorMessage(err));
     } finally {
       setIssueLoading(false);
@@ -610,6 +625,7 @@ export function ProformaDetailPage() {
                   onClick={() => setActiveDrawer("revise")}
                   disabled={Boolean(reviseBlockedReason)}
                   disabledReason={reviseBlockedReason ?? undefined}
+                  aria-describedby={reviseBlockedReason ? "pi-revise-blocked-hint" : undefined}
                 >
                   Revise
                 </Button>
@@ -622,6 +638,7 @@ export function ProformaDetailPage() {
                   onClick={() => setActiveDrawer("cancel")}
                   disabled={Boolean(cancelBlockedReason)}
                   disabledReason={cancelBlockedReason ?? undefined}
+                  aria-describedby={cancelBlockedReason ? "pi-cancel-blocked-hint" : undefined}
                 >
                   Cancel PI
                 </Button>
@@ -632,8 +649,12 @@ export function ProformaDetailPage() {
 
         {isIssued && (reviseBlockedReason || cancelBlockedReason) ? (
           <div className="mt-3 flex flex-col gap-1 rounded-control border border-border bg-surface-2/60 px-3 py-2 text-xs text-muted">
-            {reviseBlockedReason ? <p>Revise: {reviseBlockedReason}.</p> : null}
-            {cancelBlockedReason ? <p>Cancel: {cancelBlockedReason}.</p> : null}
+            {reviseBlockedReason ? (
+              <p id="pi-revise-blocked-hint">Revise: {reviseBlockedReason}.</p>
+            ) : null}
+            {cancelBlockedReason ? (
+              <p id="pi-cancel-blocked-hint">Cancel: {cancelBlockedReason}.</p>
+            ) : null}
           </div>
         ) : null}
 
@@ -999,6 +1020,9 @@ function WhatsAppShareDrawer({
       void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
       toast.show("WhatsApp share recorded");
     } catch (err) {
+      if (isAmbiguousApiError(err)) {
+        void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
+      }
       const parsed = parseFieldErrors(err, SHARE_FIELDS);
       setRecordError(
         parsed.formError ??
@@ -1063,12 +1087,15 @@ function WhatsAppShareDrawer({
             onClick={() => void handleRecord()}
             disabled={!recipient.trim() || recording}
             disabledReason={!recipient.trim() ? "Enter the recipient to record this share" : undefined}
+            aria-describedby={!recipient.trim() ? "whatsapp-recipient-hint" : undefined}
           >
             Record share
           </Button>
         </div>
         {!recipient.trim() ? (
-          <p className="text-xs text-muted">Enter the recipient to record this share.</p>
+          <p id="whatsapp-recipient-hint" className="text-xs text-muted">
+            Enter the recipient to record this share.
+          </p>
         ) : null}
         <p className="text-xs leading-relaxed text-muted">
           Open WhatsApp and attach the downloaded PDF, or record the handoff after sending. The portal only
@@ -1106,6 +1133,9 @@ function EmailShareDrawer({ detail, onClose }: { detail: ProformaDetail; onClose
       setResult({ emailSent: share.meta?.emailSent === true, recipient: share.recipient });
       void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
     } catch (err) {
+      if (isAmbiguousApiError(err)) {
+        void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
+      }
       const parsed = parseFieldErrors(err, SHARE_FIELDS);
       setFieldErrors(parsed.fieldErrors);
       const fieldMessages = Object.values(parsed.fieldErrors);
@@ -1215,12 +1245,15 @@ function ReviseDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: ()
     try {
       const updated = await apiPost<ProformaDetail>(`/proformas/${detail.id}/revise`, payload);
       queryClient.setQueryData(["proforma", detail.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
+      invalidateAfterProformaChange(queryClient, updated);
       void queryClient.invalidateQueries({ queryKey: ["proforma-revisions", detail.id] });
-      void queryClient.invalidateQueries({ queryKey: ["proformas"] });
       toast.show(`PI revised — revision ${updated.revisionNo}`);
       onClose();
     } catch (err) {
+      if (isAmbiguousApiError(err)) {
+        invalidateAfterProformaChange(queryClient, detail);
+        void queryClient.invalidateQueries({ queryKey: ["proforma-revisions", detail.id] });
+      }
       const parsed = parseFieldErrors(err, PROFORMA_FORM_FIELDS);
       setFieldErrors(parsed.fieldErrors);
       setFormError(parsed.formError);
@@ -1359,6 +1392,12 @@ function RecordClaimDrawer({ detail, onClose }: { detail: ProformaDetail; onClos
       toast.show("Payment claim recorded");
       onClose();
     } catch (err) {
+      if (isAmbiguousApiError(err)) {
+        void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
+        void queryClient.invalidateQueries({ queryKey: ["payments"] });
+        void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        void queryClient.invalidateQueries({ queryKey: ["proformas"] });
+      }
       const parsed = parseFieldErrors(err, PAYMENT_FIELDS);
       setFieldErrors(parsed.fieldErrors);
       setFormError(
@@ -1458,12 +1497,13 @@ function CancelPiDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: 
         reason: nullIfBlank(reason),
       });
       queryClient.setQueryData(["proforma", detail.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ["proforma", detail.id] });
-      void queryClient.invalidateQueries({ queryKey: ["proformas"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      invalidateAfterProformaChange(queryClient, updated, { dispatch: true });
       toast.show("PI cancelled");
       onClose();
     } catch (err) {
+      if (isAmbiguousApiError(err)) {
+        invalidateAfterProformaChange(queryClient, detail, { dispatch: true });
+      }
       setError(apiErrorMessage(err));
     } finally {
       setSaving(false);

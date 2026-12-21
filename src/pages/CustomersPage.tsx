@@ -84,12 +84,12 @@ export function CustomersPage() {
 
   const query = useInfiniteQuery({
     queryKey: ["customers", { q: debouncedSearch, active: activeFilter }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (debouncedSearch) params.set("q", debouncedSearch);
       if (activeFilter) params.set("active", activeFilter);
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<CustomerListItem>>(`/customers?${params.toString()}`);
+      return apiGet<Paged<CustomerListItem>>(`/customers?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

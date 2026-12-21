@@ -27,11 +27,11 @@ export function EnquiriesPage() {
 
   const query = useInfiniteQuery({
     queryKey: ["admin-enquiries", status],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (status) params.set("status", status);
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<Enquiry>>(`/admin/enquiries?${params.toString()}`);
+      return apiGet<Paged<Enquiry>>(`/admin/enquiries?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -126,7 +126,7 @@ export function EnquiriesPage() {
 
       {query.isLoading ? (
         <LoadingSkeleton label="Loading enquiries…" />
-      ) : query.isError ? (
+      ) : query.isError && !query.isFetchNextPageError ? (
         <QueryErrorState
           title="Couldn't load enquiries"
           error={query.error}
@@ -161,7 +161,19 @@ export function EnquiriesPage() {
               />
             }
           />
-          {query.hasNextPage ? (
+          {query.isFetchNextPageError ? (
+            <div className="mt-3">
+              <ErrorBanner
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
+                    Retry
+                  </Button>
+                }
+              >
+                Couldn&apos;t load more enquiries — {apiErrorMessage(query.error)}
+              </ErrorBanner>
+            </div>
+          ) : query.hasNextPage ? (
             <div className="mt-3">
               <Button
                 variant="secondary"
@@ -198,7 +210,7 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
 
   const query = useQuery({
     queryKey: ["admin-enquiry", enquiryId],
-    queryFn: () => apiGet<Enquiry>(`/admin/enquiries/${enquiryId}`),
+    queryFn: ({ signal }) => apiGet<Enquiry>(`/admin/enquiries/${enquiryId}`, signal),
   });
 
   const mutation = useMutation({
@@ -305,6 +317,7 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
               loading={busy && mutation.variables === "READ"}
               disabled={enquiry.status !== "NEW" || busy}
               disabledReason={enquiry.status !== "NEW" ? "Enquiry is already read or closed" : undefined}
+              aria-describedby={enquiry.status !== "NEW" ? "enquiry-read-hint" : undefined}
               onClick={() => mutation.mutate("READ")}
             >
               Mark read
@@ -315,6 +328,7 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
               loading={busy && mutation.variables === "CLOSED"}
               disabled={enquiry.status === "CLOSED" || busy}
               disabledReason={enquiry.status === "CLOSED" ? "Enquiry is already closed" : undefined}
+              aria-describedby={enquiry.status === "CLOSED" ? "enquiry-close-hint" : undefined}
               onClick={() => mutation.mutate("CLOSED")}
             >
               Close
@@ -325,11 +339,27 @@ function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () 
               loading={busy && mutation.variables === "NEW"}
               disabled={enquiry.status !== "CLOSED" || busy}
               disabledReason={enquiry.status !== "CLOSED" ? "Only closed enquiries can be reopened" : undefined}
+              aria-describedby={enquiry.status !== "CLOSED" ? "enquiry-reopen-hint" : undefined}
               onClick={() => mutation.mutate("NEW")}
             >
               Reopen
             </Button>
           </div>
+          {enquiry.status !== "NEW" ? (
+            <p id="enquiry-read-hint" className="text-xs text-muted">
+              Enquiry is already read or closed.
+            </p>
+          ) : null}
+          {enquiry.status === "CLOSED" ? (
+            <p id="enquiry-close-hint" className="text-xs text-muted">
+              Enquiry is already closed.
+            </p>
+          ) : null}
+          {enquiry.status !== "CLOSED" ? (
+            <p id="enquiry-reopen-hint" className="text-xs text-muted">
+              Only closed enquiries can be reopened.
+            </p>
+          ) : null}
           <p className="text-xs text-muted">These actions are also available in the Android app.</p>
         </div>
       ) : null}

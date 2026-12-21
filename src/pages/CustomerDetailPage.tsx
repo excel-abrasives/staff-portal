@@ -90,7 +90,7 @@ export function CustomerDetailPage() {
 
   const customerQuery = useQuery({
     queryKey: ["customer", id],
-    queryFn: () => apiGet<CustomerDetail>(`/customers/${id}`),
+    queryFn: ({ signal }) => apiGet<CustomerDetail>(`/customers/${id}`, signal),
     enabled: Boolean(id),
   });
 
@@ -99,16 +99,16 @@ export function CustomerDetailPage() {
 
   const ledgerQuery = useQuery({
     queryKey: ["customer", id, "ledger"],
-    queryFn: () => apiGet<CustomerLedger>(`/customers/${id}/ledger`),
+    queryFn: ({ signal }) => apiGet<CustomerLedger>(`/customers/${id}/ledger`, signal),
     enabled: customerLoaded,
   });
 
   const proformasQuery = useInfiniteQuery({
     queryKey: ["proformas", "customer", id],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ customerId: id, limit: "20" });
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<ProformaListItem>>(`/proformas?${params.toString()}`);
+      return apiGet<Paged<ProformaListItem>>(`/proformas?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -117,10 +117,10 @@ export function CustomerDetailPage() {
 
   const visitsQuery = useInfiniteQuery({
     queryKey: ["visits", "customer", id],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ customerId: id, limit: "20" });
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<VisitListItem>>(`/visits?${params.toString()}`);
+      return apiGet<Paged<VisitListItem>>(`/visits?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

@@ -26,7 +26,7 @@ export function PagesPage() {
 
   const query = useQuery({
     queryKey: ["admin-pages"],
-    queryFn: () => apiGet<Paged<PageRow>>("/admin/pages"),
+    queryFn: ({ signal }) => apiGet<Paged<PageRow>>("/admin/pages", signal),
   });
 
   const pages = query.data?.items ?? [];

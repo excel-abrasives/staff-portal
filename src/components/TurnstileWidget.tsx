@@ -20,26 +20,39 @@ declare global {
 }
 
 let scriptPromise: Promise<void> | null = null;
+const SCRIPT_LOAD_TIMEOUT_MS = 10_000;
 
 function loadTurnstileScript(): Promise<void> {
   if (window.turnstile) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
   scriptPromise = new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const succeed = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const fail = (script?: HTMLScriptElement | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      scriptPromise = null;
+      script?.remove();
+      reject(new Error("Failed to load verification"));
+    };
+    const timer = window.setTimeout(
+      () => fail(document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]')),
+      SCRIPT_LOAD_TIMEOUT_MS,
+    );
     const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
     if (existing) {
       if (window.turnstile) {
-        resolve();
+        succeed();
         return;
       }
-      existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener(
-        "error",
-        () => {
-          scriptPromise = null;
-          reject(new Error("Failed to load verification"));
-        },
-        { once: true },
-      );
+      existing.addEventListener("load", succeed, { once: true });
+      existing.addEventListener("error", () => fail(existing), { once: true });
       return;
     }
     const script = document.createElement("script");
@@ -47,12 +60,8 @@ function loadTurnstileScript(): Promise<void> {
     script.async = true;
     script.defer = true;
     script.dataset.turnstile = "true";
-    script.onload = () => resolve();
-    script.onerror = () => {
-      scriptPromise = null;
-      script.remove();
-      reject(new Error("Failed to load verification"));
-    };
+    script.onload = succeed;
+    script.onerror = () => fail(script);
     document.head.appendChild(script);
   });
   return scriptPromise;

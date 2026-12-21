@@ -5,11 +5,13 @@ import {
   apiErrorMessage,
   apiGet,
   apiPost,
+  isAmbiguousApiError,
   isApiErrorStatus,
   parseFieldErrors,
 } from "../lib/api";
 import { formatDateOnly } from "../lib/date";
 import { formatIST } from "../lib/format";
+import { invalidateCustomerRelated } from "../lib/invalidate";
 import { formatINR } from "../lib/money";
 import type { Paged, PaymentRow } from "../lib/types";
 import { Badge } from "../components/Badge";
@@ -22,8 +24,17 @@ import { FormField, textareaClass } from "../components/FormField";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
+import type { QueryClient } from "@tanstack/react-query";
 
 const REJECT_FIELDS = new Set(["reason"]);
+
+function invalidateAfterDecision(queryClient: QueryClient, payment: PaymentRow): void {
+  void queryClient.invalidateQueries({ queryKey: ["payments"] });
+  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  void queryClient.invalidateQueries({ queryKey: ["proforma", payment.proformaId] });
+  void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
+  invalidateCustomerRelated(queryClient, payment.customerId);
+}
 
 function RejectClaimDrawer({ payment, onClose }: { payment: PaymentRow; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -54,17 +65,15 @@ function RejectClaimDrawer({ payment, onClose }: { payment: PaymentRow; onClose:
     setSaving(true);
     try {
       await apiPost<PaymentRow>(`/payments/${payment.id}/reject`, { reason: trimmed });
-      void queryClient.invalidateQueries({ queryKey: ["payments"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      void queryClient.invalidateQueries({ queryKey: ["proforma", payment.proformaId] });
+      invalidateAfterDecision(queryClient, payment);
       toast.show(`Rejected claim from ${payment.customerName}`);
       onClose();
     } catch (err) {
       if (isApiErrorStatus(err, 409)) {
         setFormError("This claim was already decided.");
-        void queryClient.invalidateQueries({ queryKey: ["payments"] });
-        void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        invalidateAfterDecision(queryClient, payment);
       } else {
+        if (isAmbiguousApiError(err)) invalidateAfterDecision(queryClient, payment);
         const parsed = parseFieldErrors(err, REJECT_FIELDS);
         setFieldErrors(parsed.fieldErrors);
         setFormError(
@@ -123,10 +132,10 @@ export function ApprovalsPage() {
 
   const query = useInfiniteQuery({
     queryKey: ["payments", { status: "CLAIMED" }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ status: "CLAIMED", limit: "20" });
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<PaymentRow>>(`/payments?${params.toString()}`);
+      return apiGet<Paged<PaymentRow>>(`/payments?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -157,17 +166,15 @@ export function ApprovalsPage() {
     const target = approveTarget;
     try {
       const approved = await approveMutation.mutateAsync(target);
-      void queryClient.invalidateQueries({ queryKey: ["payments"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      void queryClient.invalidateQueries({ queryKey: ["proforma", target.proformaId] });
+      invalidateAfterDecision(queryClient, target);
       toast.show(`Approved ${formatINR(approved.amount)} from ${approved.customerName}`);
       setApproveTarget(null);
     } catch (err) {
       if (isApiErrorStatus(err, 409)) {
         setApproveError("This claim was already decided.");
-        void queryClient.invalidateQueries({ queryKey: ["payments"] });
-        void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        invalidateAfterDecision(queryClient, target);
       } else {
+        if (isAmbiguousApiError(err)) invalidateAfterDecision(queryClient, target);
         setApproveError(apiErrorMessage(err));
       }
     }

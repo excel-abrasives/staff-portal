@@ -27,9 +27,17 @@ export function ErrorBanner({ message, title, action, className = "", children }
   );
 }
 
-export function FieldError({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function FieldError({
+  children,
+  className = "",
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
   return (
-    <p role="alert" className={`text-xs font-medium text-danger ${className}`.trim()}>
+    <p id={id} role="alert" className={`text-xs font-medium text-danger ${className}`.trim()}>
       {children}
     </p>
   );

@@ -1,4 +1,16 @@
-import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useId,
+  useState,
+  type AriaAttributes,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { FieldError } from "./ErrorBanner";
 import { EyeIcon, EyeOffIcon, LockIcon } from "./Icons";
 
@@ -10,6 +22,56 @@ export const textareaClass = `${inputClass} min-h-24 resize-y`;
 export const fieldLabelClass =
   "mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase";
 
+interface FormFieldContextValue {
+  invalid: boolean;
+  required: boolean;
+  describedBy?: string;
+}
+
+const FormFieldContext = createContext<FormFieldContextValue | null>(null);
+
+interface ControlAriaProps {
+  "aria-invalid"?: AriaAttributes["aria-invalid"];
+  "aria-describedby"?: string;
+  "aria-required"?: AriaAttributes["aria-required"];
+  required?: boolean;
+}
+
+function mergedAria(existing: ControlAriaProps, field: FormFieldContextValue | null) {
+  if (!field) return null;
+  const describedBy =
+    [existing["aria-describedby"], field.describedBy].filter(Boolean).join(" ") || undefined;
+  return {
+    "aria-invalid": existing["aria-invalid"] ?? (field.invalid ? true : undefined),
+    "aria-describedby": describedBy,
+    "aria-required": existing["aria-required"] ?? (field.required ? true : undefined),
+    required: existing.required ?? (field.required ? true : undefined),
+  };
+}
+
+/** Wire plain input/select/textarea elements rendered inside FormField to the field's aria state. */
+function wireControls(children: ReactNode, field: FormFieldContextValue): ReactNode {
+  return Children.map(children, (child) => {
+    if (!isValidElement(child)) return child;
+    if (typeof child.type === "string") {
+      if (child.type === "input" || child.type === "textarea" || child.type === "select") {
+        const existing = child.props as ControlAriaProps;
+        const aria = mergedAria(existing, field);
+        return cloneElement(child as ReactElement<ControlAriaProps>, aria ?? {});
+      }
+      const nested = (child.props as { children?: ReactNode }).children;
+      if (nested !== undefined) {
+        return cloneElement(
+          child as ReactElement<{ children?: ReactNode }>,
+          undefined,
+          wireControls(nested, field),
+        );
+      }
+    }
+    return child;
+  });
+}
+
 /** Icon-prefixed text input with a fixed 36px icon rail and matching left padding. */
 interface IconInputProps extends InputHTMLAttributes<HTMLInputElement> {
   icon: ReactNode;
@@ -18,6 +80,8 @@ interface IconInputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function IconInput({ icon, trailing, containerClassName = "", className = "", ...props }: IconInputProps) {
+  const field = useContext(FormFieldContext);
+  const aria = mergedAria(props, field);
   return (
     <div className={`group relative w-full min-w-0 ${containerClassName}`}>
       <span
@@ -28,6 +92,7 @@ export function IconInput({ icon, trailing, containerClassName = "", className =
       </span>
       <input
         {...props}
+        {...(aria ?? {})}
         className={`${inputClass} pl-9 ${trailing ? "pr-10" : ""} ${className}`}
       />
       {trailing ? (
@@ -85,15 +150,30 @@ export function FormField({
   className = "",
   children,
 }: FormFieldProps) {
+  const fieldId = useId();
+  const hintId = `${fieldId}-hint`;
+  const errorId = `${fieldId}-error`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
+  const field: FormFieldContextValue = {
+    invalid: Boolean(error),
+    required: Boolean(required),
+    describedBy,
+  };
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
         {label}
         {required ? <span className="text-danger"> *</span> : null}
       </label>
-      {children}
-      {hint ? <p className="text-xs leading-relaxed text-muted">{hint}</p> : null}
-      {error ? <FieldError>{error}</FieldError> : null}
+      <FormFieldContext.Provider value={field}>
+        {wireControls(children, field)}
+      </FormFieldContext.Provider>
+      {hint ? (
+        <p id={hintId} className="text-xs leading-relaxed text-muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </div>
   );
 }

@@ -29,11 +29,11 @@ export function IndustriesPage() {
 
   const query = useQuery({
     queryKey: ["admin-industries"],
-    queryFn: () => apiGet<Paged<Industry>>("/admin/industries"),
+    queryFn: ({ signal }) => apiGet<Paged<Industry>>("/admin/industries", signal),
   });
   const productsQuery = useQuery({
     queryKey: ["admin-industries-products"],
-    queryFn: fetchAllProducts,
+    queryFn: ({ signal }) => fetchAllProducts(signal),
   });
 
   const industries = query.data?.items ?? [];

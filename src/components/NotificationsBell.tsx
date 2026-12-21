@@ -50,7 +50,7 @@ export function NotificationsBell() {
 
   const query = useQuery({
     queryKey: ["notifications"],
-    queryFn: () => apiGet<NotificationsResponse>("/notifications?limit=10"),
+    queryFn: ({ signal }) => apiGet<NotificationsResponse>("/notifications?limit=10", signal),
     refetchInterval: 45_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -128,16 +128,24 @@ export function NotificationsBell() {
               title="Notifications"
               width="md"
               footer={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={markingAll}
-                  disabled={unreadCount === 0 || openingId !== null}
-                  disabledReason={unreadCount === 0 ? "All notifications are read" : undefined}
-                  onClick={() => void handleMarkAll()}
-                >
-                  Mark all read
-                </Button>
+                <>
+                  {unreadCount === 0 ? (
+                    <span id="notifications-all-read-hint" className="self-center text-xs text-muted">
+                      All notifications are read
+                    </span>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={markingAll}
+                    disabled={unreadCount === 0 || openingId !== null}
+                    disabledReason={unreadCount === 0 ? "All notifications are read" : undefined}
+                    aria-describedby={unreadCount === 0 ? "notifications-all-read-hint" : undefined}
+                    onClick={() => void handleMarkAll()}
+                  >
+                    Mark all read
+                  </Button>
+                </>
               }
             >
               <div className="flex flex-col gap-3">

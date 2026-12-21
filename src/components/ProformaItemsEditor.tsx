@@ -69,6 +69,10 @@ export function ProformaItemsEditor({ items, onChange, error, disabled = false }
         </Button>
         {items.length === 0 ? (
           <p className="text-xs text-danger">Add at least one item before saving.</p>
+        ) : items.length === 1 ? (
+          <p id="pi-items-min-hint" className="text-xs text-muted">
+            At least one item is required.
+          </p>
         ) : null}
       </div>
 
@@ -124,17 +128,17 @@ function ItemRow({
 
   const productsQuery = useQuery({
     queryKey: ["sales-products", { q: debouncedSearch }],
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (debouncedSearch) params.set("q", debouncedSearch);
-      return apiGet<Paged<ProductCardSales>>(`/products?${params.toString()}`);
+      return apiGet<Paged<ProductCardSales>>(`/products?${params.toString()}`, signal);
     },
     staleTime: 60_000,
   });
 
   const detailQuery = useQuery({
     queryKey: ["sales-product", item.productId],
-    queryFn: () => apiGet<SalesProductDetail>(`/products/${item.productId}`),
+    queryFn: ({ signal }) => apiGet<SalesProductDetail>(`/products/${item.productId}`, signal),
     enabled: item.productId !== "",
     staleTime: 60_000,
   });
@@ -162,7 +166,9 @@ function ItemRow({
     onChange({
       productId,
       variantId: "",
-      ...(item.nameTouched ? {} : { itemName: picked ? picked.name : item.itemName }),
+      specText: "",
+      itemName: picked ? picked.name : "",
+      nameTouched: false,
     });
     if (productId !== item.productId) setSearch("");
   };
@@ -198,6 +204,7 @@ function ItemRow({
           onClick={onRemove}
           disabled={disabled || !canRemove}
           disabledReason={!canRemove ? "At least one item is required" : undefined}
+          aria-describedby={!canRemove ? "pi-items-min-hint" : undefined}
         >
           Remove
         </Button>

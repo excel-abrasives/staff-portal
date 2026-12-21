@@ -22,7 +22,7 @@ export function CategoriesPage() {
 
   const query = useQuery({
     queryKey: ["admin-categories"],
-    queryFn: () => apiGet<Paged<Category>>("/admin/categories"),
+    queryFn: ({ signal }) => apiGet<Paged<Category>>("/admin/categories", signal),
   });
 
   const categories = query.data?.items ?? [];

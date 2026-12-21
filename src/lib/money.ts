@@ -1,18 +1,33 @@
-const inrFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-/** Format an API money string as Indian rupees; blank or unparseable values render "—". */
-export function formatINR(value: string | null | undefined): string {
-  if (value === null || value === undefined) return "—";
+/**
+ * Format an API money string as Indian rupees without converting to a JS float.
+ * Blank, non-decimal or non-string values render "—".
+ */
+export function formatINR(value: string | number | null | undefined): string {
+  if (typeof value !== "string") return "—";
   const trimmed = value.trim();
   if (trimmed === "") return "—";
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed)) return "—";
-  return inrFormatter.format(parsed);
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(trimmed);
+  if (!match) return "—";
+  const negative = match[1] === "-";
+  const wholeDigits = match[2] ?? "0";
+  const fractionDigits = match[3] ?? "";
+  let whole = BigInt(wholeDigits);
+  let cents = BigInt((fractionDigits.slice(0, 2).padEnd(2, "0")) || "00");
+  const remainder = fractionDigits.slice(2);
+  if (remainder.length > 0 && remainder[0]! >= "5") {
+    cents += 1n;
+    if (cents >= 100n) {
+      cents -= 100n;
+      whole += 1n;
+    }
+  }
+  const wholeText = whole.toString();
+  const lastThree = wholeText.length > 3 ? wholeText.slice(-3) : wholeText;
+  const leading = wholeText.length > 3 ? wholeText.slice(0, -3) : "";
+  const groupedLeading = leading ? leading.replace(/\B(?=(\d{2})+(?!\d))/g, ",") : "";
+  const grouped = groupedLeading ? `${groupedLeading},${lastThree}` : lastThree;
+  const centsText = cents.toString().padStart(2, "0");
+  return `${negative ? "-" : ""}₹${grouped}.${centsText}`;
 }
 
 /** Format an API percentage string (e.g. "50.00") as "50.00%" or "—". */
@@ -44,7 +59,7 @@ export function decimalOrNull(value: string): string | null {
  * Exact decimal helpers for live PI previews (BigInt integer arithmetic, never floats).
  * Quantities are stored in thousandths; money and percentages in paise/hundredths.
  */
-const DECIMAL_RE = /^([+-]?)(\d+)(?:\.(\d+))?$/;
+const DECIMAL_RE = /^(-?)(\d+)(?:\.(\d+))?$/;
 
 function parseScaled(value: string, scale: number): bigint | null {
   const trimmed = value.trim();

@@ -65,15 +65,15 @@ export function ProductEditorPage() {
 
   const categoriesQuery = useQuery({
     queryKey: ["admin-categories"],
-    queryFn: () => apiGet<Paged<Category>>("/admin/categories"),
+    queryFn: ({ signal }) => apiGet<Paged<Category>>("/admin/categories", signal),
   });
   const industriesQuery = useQuery({
     queryKey: ["admin-industries"],
-    queryFn: () => apiGet<Paged<Industry>>("/admin/industries"),
+    queryFn: ({ signal }) => apiGet<Paged<Industry>>("/admin/industries", signal),
   });
   const productQuery = useQuery({
     queryKey: ["admin-product", id],
-    queryFn: () => apiGet<AdminProductDetail>(`/admin/products/${id}`),
+    queryFn: ({ signal }) => apiGet<AdminProductDetail>(`/admin/products/${id}`, signal),
     enabled: !isNew,
   });
 
@@ -371,6 +371,7 @@ function ProductEditor({
               icon={<SaveIcon className="h-4 w-4 shrink-0" />}
               disabled={noCategories}
               disabledReason={noCategories ? "Create a category before saving a product" : undefined}
+              aria-describedby={noCategories ? "product-no-categories-hint" : undefined}
             >
               {product ? "Save changes" : "Create product"}
             </Button>
@@ -379,7 +380,10 @@ function ProductEditor({
       />
 
       {noCategories ? (
-        <div className="mb-4 rounded-control border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink">
+        <div
+          id="product-no-categories-hint"
+          className="mb-4 rounded-control border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-sm text-ink"
+        >
           No categories exist yet.{" "}
           <Link to="/categories" className="font-semibold text-ink underline decoration-signal-ink decoration-2 underline-offset-2 hover:decoration-ink">
             Create a category

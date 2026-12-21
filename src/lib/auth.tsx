@@ -19,9 +19,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function fetchSession(): Promise<Session | null> {
+async function fetchSession(signal?: AbortSignal): Promise<Session | null> {
   try {
-    return await apiGet<Session>("/auth/me");
+    return await apiGet<Session>("/auth/me", signal);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return null;
     throw err;
@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const query = useQuery<Session | null>({
     queryKey: ["me"],
-    queryFn: fetchSession,
+    queryFn: ({ signal }) => fetchSession(signal),
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: false,

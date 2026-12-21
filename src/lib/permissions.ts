@@ -44,3 +44,13 @@ export function firstAllowedPath(permissions: string[]): string {
 export function permissionLabel(flag: string): string {
   return PERMISSION_LABELS[flag] ?? flag;
 }
+
+/** Shared nav/dashboard visibility rule: single permission and/or any-of permission list. */
+export function canSeePermission(
+  permissions: string[],
+  rule: { permission?: string; anyPermission?: string[] },
+): boolean {
+  if (rule.permission && !permissions.includes(rule.permission)) return false;
+  if (rule.anyPermission && !rule.anyPermission.some((flag) => permissions.includes(flag))) return false;
+  return true;
+}

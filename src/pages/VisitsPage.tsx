@@ -88,10 +88,29 @@ function DetailItem({
   );
 }
 
+function VisitPhoto({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="flex h-40 w-full items-center justify-center rounded-xs border border-border bg-surface-2 px-3 text-center text-xs text-muted">
+        Image could not be loaded
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt="Visit photo"
+      onError={() => setFailed(true)}
+      className="w-full rounded-xs border border-border"
+    />
+  );
+}
+
 function VisitDetailDrawer({ visitId, onClose }: { visitId: string; onClose: () => void }) {
   const query = useQuery({
     queryKey: ["visit", visitId],
-    queryFn: () => apiGet<VisitDetail>(`/visits/${visitId}`),
+    queryFn: ({ signal }) => apiGet<VisitDetail>(`/visits/${visitId}`, signal),
   });
   const visit = query.data;
 
@@ -153,11 +172,7 @@ function VisitDetailDrawer({ visitId, onClose }: { visitId: string; onClose: () 
                     key={photo.id}
                     className="flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface p-3"
                   >
-                    <img
-                      src={photo.fileUrl}
-                      alt="Visit photo"
-                      className="w-full rounded-xs border border-border"
-                    />
+                    <VisitPhoto src={photo.fileUrl} />
                     <dl className="flex flex-col gap-1.5 text-xs">
                       <div className="flex justify-between gap-2">
                         <dt className="shrink-0 text-muted">Taken</dt>
@@ -208,7 +223,7 @@ function VisitDetailDrawer({ visitId, onClose }: { visitId: string; onClose: () 
                     <a
                       href={photo.fileUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={buttonClass("secondary", "sm", "self-start")}
                     >
                       Open full size
@@ -237,6 +252,7 @@ export function VisitsPage() {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const fittedKeyRef = useRef<string | null>(null);
   const openDetailRef = useRef<(id: string) => void>(() => {});
 
   useEffect(() => {
@@ -259,12 +275,12 @@ export function VisitsPage() {
 
   const query = useInfiniteQuery({
     queryKey: ["visits", { from, to }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<VisitListItem>>(`/visits?${params.toString()}`);
+      return apiGet<Paged<VisitListItem>>(`/visits?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -283,7 +299,8 @@ export function VisitsPage() {
     const map = L.map(container, { scrollWheelZoom: false });
     map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
       maxZoom: 19,
     }).addTo(map);
     const layer = L.layerGroup().addTo(map);
@@ -316,12 +333,18 @@ export function VisitsPage() {
       marker.bindPopup(buildPopup(visit, (id) => openDetailRef.current(id)));
       marker.addTo(layer);
     }
+    const filterKey = `${from}|${to}`;
     if (points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 12 });
+      // Fit only on the first successful load for a filter set; "Load more" keeps the current view.
+      if (fittedKeyRef.current !== filterKey) {
+        map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 12 });
+        fittedKeyRef.current = filterKey;
+      }
     } else {
       map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+      fittedKeyRef.current = null;
     }
-  }, [items]);
+  }, [items, from, to]);
 
   const handleExport = async () => {
     if (exporting) return;

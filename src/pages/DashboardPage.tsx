@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { canSeePermission } from "../lib/permissions";
 import type { DashboardCounts } from "../lib/types";
 import { buttonClass } from "../components/buttonStyles";
 import { GlassCard } from "../components/GlassCard";
@@ -9,26 +10,38 @@ import { ArrowUpRightIcon, BoxIcon, PlusIcon, UsersIcon } from "../components/Ic
 import { PageHeader } from "../components/PageHeader";
 import { QueryErrorState } from "../components/States";
 
-const STAT_CARDS: { key: keyof DashboardCounts; label: string; to: string }[] = [
+const STAT_CARDS: {
+  key: keyof DashboardCounts;
+  label: string;
+  to: string;
+  permission?: string;
+  anyPermission?: string[];
+}[] = [
   { key: "todayPis", label: "Today's PIs", to: "/proformas" },
-  { key: "awaitingApproval", label: "Awaiting approval", to: "/approvals" },
-  { key: "dispatchQueue", label: "Dispatch queue", to: "/dispatch" },
+  { key: "awaitingApproval", label: "Awaiting approval", to: "/approvals", permission: "payments.approve" },
+  {
+    key: "dispatchQueue",
+    label: "Dispatch queue",
+    to: "/dispatch",
+    anyPermission: ["dispatch.mark", "proformas.view_all"],
+  },
   { key: "visitsToday", label: "Visits today", to: "/visits" },
-  { key: "newEnquiries", label: "New enquiries", to: "/enquiries" },
+  { key: "newEnquiries", label: "New enquiries", to: "/enquiries", permission: "enquiries.manage" },
   { key: "myDrafts", label: "My drafts", to: "/proformas?status=DRAFT" },
 ];
 
 export function DashboardPage() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, permissions } = useAuth();
   const query = useQuery({
     queryKey: ["dashboard"],
-    queryFn: () => apiGet<DashboardCounts>("/dashboard"),
+    queryFn: ({ signal }) => apiGet<DashboardCounts>("/dashboard", signal),
     refetchInterval: 45_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
 
   const counts = query.data;
+  const visibleCards = STAT_CARDS.filter((card) => canSeePermission(permissions, card));
 
   return (
     <div>
@@ -68,7 +81,7 @@ export function DashboardPage() {
         <div role="status" aria-live="polite">
           <span className="sr-only">Loading dashboard…</span>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            {STAT_CARDS.map((card) => (
+            {visibleCards.map((card) => (
               <GlassCard key={card.key} as="div" padding="md">
                 <div className="h-3 w-20 animate-pulse rounded-xs bg-surface-2" />
                 <div className="mt-3 h-8 w-14 animate-pulse rounded-xs bg-surface-2" />
@@ -85,7 +98,7 @@ export function DashboardPage() {
         />
       ) : counts ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {STAT_CARDS.map((card) => (
+          {visibleCards.map((card) => (
             <Link
               key={card.key}
               to={card.to}

@@ -53,21 +53,21 @@ export function ProformasPage() {
 
   const customersQuery = useQuery({
     queryKey: ["customers", "options"],
-    queryFn: fetchAllCustomers,
+    queryFn: ({ signal }) => fetchAllCustomers(signal),
     staleTime: 60_000,
   });
   const customers = customersQuery.data ?? [];
 
   const query = useInfiniteQuery({
     queryKey: ["proformas", { status, customerId, from, to }],
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (status) params.set("status", status);
       if (customerId) params.set("customerId", customerId);
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (pageParam) params.set("cursor", pageParam);
-      return apiGet<Paged<ProformaListItem>>(`/proformas?${params.toString()}`);
+      return apiGet<Paged<ProformaListItem>>(`/proformas?${params.toString()}`, signal);
     },
     initialPageParam: "",
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -243,6 +243,20 @@ export function ProformasPage() {
           </p>
         ) : null}
       </div>
+
+      {customersQuery.isError ? (
+        <div className="mb-4">
+          <ErrorBanner
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void customersQuery.refetch()}>
+                Retry
+              </Button>
+            }
+          >
+            Couldn&apos;t load the customer filter list — {apiErrorMessage(customersQuery.error)}
+          </ErrorBanner>
+        </div>
+      ) : null}
 
       {query.isLoading ? (
         <LoadingSkeleton label="Loading PIs…" />
