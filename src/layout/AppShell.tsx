@@ -98,6 +98,8 @@ function pageTitle(pathname: string): string {
   if (pathname === "/customers") return "Customers";
   if (pathname.startsWith("/customers/")) return "Customer";
   if (pathname === "/proformas") return "PIs";
+  if (pathname === "/proformas/new") return "New PI";
+  if (pathname.startsWith("/proformas/")) return "PI";
   if (pathname === "/approvals") return "Payment approvals";
   if (pathname === "/dispatch") return "Dispatch";
   if (pathname === "/visits") return "Visits";

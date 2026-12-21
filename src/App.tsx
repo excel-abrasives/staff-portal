@@ -8,6 +8,10 @@ import { NotFoundPage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
+import { ProformasPage } from "./pages/ProformasPage";
+import { ProformaEditorPage } from "./pages/ProformaEditorPage";
+import { ProformaDetailPage } from "./pages/ProformaDetailPage";
+import { PayPage } from "./pages/PayPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { ProductEditorPage } from "./pages/ProductEditorPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
@@ -25,11 +29,15 @@ export default function App() {
         <ToastProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/pay/:token" element={<PayPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/customers/:id" element={<CustomerDetailPage />} />
+                <Route path="/proformas" element={<ProformasPage />} />
+                <Route path="/proformas/new" element={<ProformaEditorPage />} />
+                <Route path="/proformas/:id" element={<ProformaDetailPage />} />
                 <Route
                   path="/products"
                   element={

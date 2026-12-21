@@ -408,3 +408,281 @@ export interface VisitListItem {
   photoCount: number;
   syncState: null;
 }
+
+export interface ProformaItem {
+  id: string;
+  productId: string;
+  variantId: string | null;
+  itemName: string;
+  spec: Record<string, unknown>;
+  qty: string;
+  unit: string;
+  rate: string;
+  taxPct: string;
+  lineTotal: string;
+  sortIndex: number;
+}
+
+export interface ProformaPayment {
+  id: string;
+  amount: string;
+  mode: string;
+  reference: string | null;
+  paidOn: string;
+  source: string;
+  status: string;
+  createdBy: { id: string; name: string } | null;
+  approvedBy: { id: string; name: string } | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+export interface ProformaShare {
+  id: string;
+  channel: string;
+  recipient: string;
+  sentBy: { id: string; name: string };
+  sentAt: string;
+  meta: Record<string, unknown>;
+}
+
+export interface ProformaDispatch {
+  dispatchedAt: string;
+  dispatchRef: string;
+  transport: string | null;
+  notes: string | null;
+  markedBy: { id: string; name: string };
+  createdAt: string;
+}
+
+export interface ProformaDetail {
+  id: string;
+  piNo: string | null;
+  fiscalYear: string | null;
+  status: string;
+  revisionNo: number;
+  customer: {
+    id: string;
+    name: string;
+    contactPerson: string | null;
+    mobile: string;
+    email: string | null;
+    billingAddress: string;
+    gstin: string | null;
+    stateCode: string | null;
+  };
+  dispatchRule: DispatchRule;
+  requiredAdvancePct: string | null;
+  subtotal: string;
+  discountTotal: string;
+  taxTotal: string;
+  total: string;
+  notes: string | null;
+  terms: string | null;
+  shareToken: string | null;
+  shareUrl: string | null;
+  createdBy: { id: string; name: string };
+  issuedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: ProformaItem[];
+  paid: ProformaPaidSummary;
+  dispatch: ProformaDispatch | null;
+  payments: ProformaPayment[];
+  shares: ProformaShare[];
+}
+
+export interface ProformaRevisionSnapshot {
+  piNo: string | null;
+  fiscalYear: string | null;
+  revisionNo: number;
+  customer: ProformaDetail["customer"];
+  items: Omit<ProformaItem, "id">[];
+  subtotal: string;
+  discountTotal: string;
+  taxTotal: string;
+  total: string;
+  dispatchRule: DispatchRule;
+  requiredAdvancePct: string | null;
+  notes: string | null;
+  terms: string | null;
+}
+
+export interface ProformaRevision {
+  revisionNo: number;
+  snapshot: ProformaRevisionSnapshot;
+  reason: string | null;
+  createdBy: { id: string; name: string };
+  createdAt: string;
+}
+
+export interface ProformaItemPayload {
+  productId: string;
+  variantId?: string | null;
+  itemName: string;
+  spec: Record<string, string>;
+  qty: string;
+  unit: string;
+  rate: string;
+  taxPct: string;
+}
+
+export interface ProformaCreateInput {
+  customerId: string;
+  dispatchRule?: DispatchRule;
+  requiredAdvancePct?: string | null;
+  notes?: string | null;
+  terms?: string | null;
+  items: ProformaItemPayload[];
+}
+
+export type ProformaUpdateInput = Partial<ProformaCreateInput>;
+
+export interface ProformaReviseInput {
+  reason?: string | null;
+  dispatchRule?: DispatchRule;
+  requiredAdvancePct?: string | null;
+  notes?: string | null;
+  terms?: string | null;
+  items?: ProformaItemPayload[];
+}
+
+export interface ProductCardSales {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  summary: string;
+  image: string;
+  imageTone: string | null;
+  category: { slug: string; name: string; short?: string };
+  sortIndex: number;
+  onSite: boolean;
+}
+
+export interface SalesProductVariant {
+  id: string;
+  name: string;
+  variantKey: string;
+  group: string | null;
+}
+
+export interface SalesProductDetail {
+  id: string;
+  name: string;
+  slug: string;
+  onSite: boolean;
+  category?: { slug: string; name: string; short?: string };
+  variants: SalesProductVariant[];
+}
+
+export interface PayPageData {
+  companyName: string;
+  piNo: string;
+  customerName: string;
+  total: string;
+  approvedPaid: string;
+  amountDue: string;
+  paidStatus: string;
+  status: string;
+  upiUri: string | null;
+  qrDataUrl: string | null;
+  canClaim: boolean;
+  claimPending: boolean;
+  updatedAt: string;
+}
+
+export interface PayPiData {
+  company: {
+    name: string;
+    legalName: string;
+    address: string;
+    phone: string;
+    email: string;
+    gstin: string;
+  };
+  piNo: string;
+  revisionNo: number;
+  issuedAt: string | null;
+  status: string;
+  customer: {
+    name: string;
+    contactPerson: string | null;
+    mobile: string;
+    email: string | null;
+    billingAddress: string;
+    gstin: string | null;
+    stateCode: string | null;
+  };
+  items: {
+    itemName: string;
+    spec: Record<string, unknown>;
+    qty: string;
+    unit: string;
+    rate: string;
+    taxPct: string;
+    lineTotal: string;
+  }[];
+  subtotal: string;
+  discountTotal: string;
+  taxTotal: string;
+  total: string;
+  notes: string | null;
+  terms: string | null;
+}
+
+export type PaymentMode = "UPI" | "NEFT" | "RTGS" | "CASH" | "CHEQUE";
+
+export interface PaymentCreateInput {
+  proformaId: string;
+  amount: string;
+  mode: PaymentMode;
+  reference?: string | null;
+  paidOn: string;
+}
+
+export interface Payment {
+  id: string;
+  proformaId: string;
+  piNo: string | null;
+  customerId: string;
+  customerName: string;
+  amount: string;
+  mode: PaymentMode;
+  reference: string | null;
+  paidOn: string;
+  source: string;
+  status: string;
+  createdBy: { id: string; name: string } | null;
+  approvedBy: { id: string; name: string } | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+export interface PublicSiteCompany {
+  name: string;
+  legalName: string;
+  tagline: string;
+  description: string;
+  address: string;
+  addressLine1: string;
+  addressLine2: string;
+  region: string;
+  mapQuery: string;
+  gstin: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  hours: string;
+  url: string;
+}
+
+export interface PublicSiteInfo {
+  company: PublicSiteCompany;
+  socials: Record<string, unknown>;
+  analytics: Record<string, unknown>;
+}

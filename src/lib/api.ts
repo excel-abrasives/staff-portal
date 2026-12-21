@@ -29,6 +29,8 @@ interface RequestOptions {
   formData?: FormData;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Public calls (e.g. /public/pay) must never trigger the staff login redirect. */
+  skipAuthRedirect?: boolean;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -89,6 +91,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     );
     if (
       res.status === 401 &&
+      !options.skipAuthRedirect &&
       !LOCAL_401_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}?`))
     ) {
       unauthorizedHandler?.();
@@ -99,16 +102,29 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return data as T;
 }
 
-export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return apiRequest<T>(path, { method: "GET", signal });
+export function apiGet<T>(
+  path: string,
+  signal?: AbortSignal,
+  options: { skipAuthRedirect?: boolean } = {},
+): Promise<T> {
+  return apiRequest<T>(path, {
+    method: "GET",
+    signal,
+    skipAuthRedirect: options.skipAuthRedirect,
+  });
 }
 
 export function apiPost<T>(
   path: string,
   body?: unknown,
-  options: { headers?: Record<string, string> } = {},
+  options: { headers?: Record<string, string>; skipAuthRedirect?: boolean } = {},
 ): Promise<T> {
-  return apiRequest<T>(path, { method: "POST", body, headers: options.headers });
+  return apiRequest<T>(path, {
+    method: "POST",
+    body,
+    headers: options.headers,
+    skipAuthRedirect: options.skipAuthRedirect,
+  });
 }
 
 export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
