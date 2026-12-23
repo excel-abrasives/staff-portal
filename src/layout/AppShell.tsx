@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { canSeePermission } from "../lib/permissions";
+import { canSeePermission, roleLabel } from "../lib/permissions";
 import { useDialogFocus } from "../lib/useDialogFocus";
 import { useLogout } from "../lib/useLogout";
 import type { Session } from "../lib/types";
@@ -228,7 +228,7 @@ function AccountBlock({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] leading-tight font-medium text-chalk">{user.name}</span>
           <span className="mt-1 truncate font-mono text-[9px] leading-none tracking-[0.14em] text-mute uppercase">
-            {user.role}
+            {roleLabel(user.role)}
           </span>
         </span>
       </button>

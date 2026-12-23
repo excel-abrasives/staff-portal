@@ -29,7 +29,39 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "sales.work": "Work the sales desk (create/edit customers, PIs, payment claims, visits)",
 };
 
+export const PERMISSION_MESSAGES: Record<string, string> = {
+  "products.manage": "Add and edit the website catalogue — products, categories, industries, pages and redirects",
+  "enquiries.manage": "Read and update website enquiries",
+  "settings.manage": "Change company, payment, tax and notification settings",
+  "users.manage": "Create user accounts, set roles and permissions, reset passwords",
+  "payments.approve": "Approve or reject payment claims submitted by customers or executives",
+  "dispatch.mark": "Mark proforma invoices as dispatched",
+  "reports.export": "View the audit log and export CSV reports",
+  "proformas.view_all": "See every customer, PI and ledger, not just their own",
+  "visits.view_all": "See every executive's field visits and photos",
+  "customers.assign": "Assign or reassign a customer to a sales executive",
+  "data.import": "Import customers from an Excel/CSV sheet",
+  "sales.work": "Work the sales desk — create and edit their own customers, raise and issue PIs, record payment claims and check in visits",
+};
+
 export const ROLES = ["ADMIN", "EDITOR", "SALES_EXEC", "DISPATCH", "MANAGER"] as const;
+
+export const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Administrator",
+  MANAGER: "Manager",
+  SALES_EXEC: "Sales executive",
+  DISPATCH: "Dispatch desk",
+  EDITOR: "Website editor",
+};
+
+export function roleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? "Staff member";
+}
+
+/** Plain-English sentence for a permission flag; null when the flag is unknown. */
+export function permissionMessage(flag: string): string | null {
+  return PERMISSION_MESSAGES[flag] ?? null;
+}
 
 /** Ordered sections a user can land on if permitted. Every staff user can open `/` (dashboard). */
 export const HOME_SECTIONS: { to: string; permission: string }[] = [

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, ApiError, parseFieldErrors } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatIST, nullIfBlank } from "../lib/format";
-import { ALL_PERMISSIONS, ROLES, permissionLabel } from "../lib/permissions";
+import { ALL_PERMISSIONS, ROLES, permissionMessage, roleLabel } from "../lib/permissions";
 import { useConfirmAction } from "../lib/useConfirmAction";
 import type { Paged, User } from "../lib/types";
 import { Badge } from "../components/Badge";
@@ -20,6 +20,14 @@ import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/Stat
 import { useToast } from "../components/Toast";
 
 type UserWithTempPassword = User & { temporaryPassword: string };
+
+const ROLE_HINTS: Record<string, string> = {
+  ADMIN: "Administrator — has every permission across the website, sales desk and user management.",
+  MANAGER: "Manager — oversees customers, PIs, visits, reports and imports; read-only on the sales desk.",
+  SALES_EXEC: "Sales executive — works customers, PIs, payment claims and visits; sees only their own records.",
+  DISPATCH: "Dispatch desk — marks PIs dispatched and views the sales desk.",
+  EDITOR: "Website editor — manages the website catalogue and enquiries.",
+};
 
 const KNOWN_FIELDS = new Set(["name", "email", "phone", "role", "permissions", "isActive"]);
 
@@ -126,7 +134,7 @@ export function UsersPage() {
     {
       key: "role",
       header: "Role",
-      cell: (user) => <Badge tone="neutral">{user.role}</Badge>,
+      cell: (user) => <Badge tone="neutral">{roleLabel(user.role)}</Badge>,
     },
     {
       key: "isActive",
@@ -149,9 +157,12 @@ export function UsersPage() {
       cell: (user) => (
         <span
           className="whitespace-nowrap font-mono text-xs tabular-nums"
-          title={user.permissions.map((flag) => permissionLabel(flag)).join("\n")}
+          title={user.permissions
+            .map((flag) => permissionMessage(flag))
+            .filter((message): message is string => Boolean(message))
+            .join("\n")}
         >
-          {user.permissions.length} / {ALL_PERMISSIONS.length}
+          {user.permissions.length} of {ALL_PERMISSIONS.length}
         </span>
       ),
     },
@@ -236,7 +247,7 @@ export function UsersPage() {
     <div>
       <PageHeader
         title="Users"
-        subtitle="Staff accounts, roles and permission flags. The API is the guard for every action."
+        subtitle="Staff accounts, roles and what each person can do."
         actions={
           <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
             New user
@@ -489,11 +500,17 @@ function UserDrawer({
         <FormField label="Name" htmlFor="user-name" required error={fieldErrors.name}>
           <input id="user-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
         </FormField>
-        <FormField label="Role" htmlFor="user-role" required error={fieldErrors.role}>
+        <FormField
+          label="Role"
+          htmlFor="user-role"
+          required
+          hint={ROLE_HINTS[role]}
+          error={fieldErrors.role}
+        >
           <select id="user-role" value={role} onChange={(event) => handleRoleChange(event.target.value)} className={selectClass}>
             {ROLES.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {roleLabel(item)}
               </option>
             ))}
           </select>
@@ -522,7 +539,7 @@ function UserDrawer({
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="text-sm font-medium text-ink">Permissions</span>
           <span className="text-xs text-muted">
-            {isAdminRole ? `All ${ALL_PERMISSIONS.length} (ADMIN)` : `${permissions.length} selected`}
+            {isAdminRole ? "All permissions included" : `${permissions.length} selected`}
           </span>
         </div>
         {fieldErrors.permissions ? (
@@ -530,19 +547,14 @@ function UserDrawer({
         ) : null}
         {isAdminRole ? (
           <p className="mb-2 rounded-control border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
-            ADMIN users always have every permission flag. The API returns the full effective list.
+            Admins automatically have every permission.
           </p>
         ) : null}
         <GlassCard as="div" tone="subtle" padding="sm" className="flex flex-col gap-2.5">
           {ALL_PERMISSIONS.map((flag) => (
             <CheckboxField
               key={flag}
-              label={
-                <span>
-                  <span className="font-mono text-xs text-ink">{flag}</span>
-                  <span className="block text-xs text-muted">{permissionLabel(flag)}</span>
-                </span>
-              }
+              label={permissionMessage(flag) ?? "Use this section"}
               checked={isAdminRole ? true : permissions.includes(flag)}
               disabled={isAdminRole}
               onChange={(checked) => togglePermission(flag, checked)}

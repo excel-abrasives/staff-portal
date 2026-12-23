@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { apiErrorMessage, isApiErrorStatus } from "../lib/api";
+import { permissionMessage } from "../lib/permissions";
 import { Button } from "./Button";
 import { buttonClass } from "./buttonStyles";
 import { GlassCard } from "./GlassCard";
@@ -70,7 +71,20 @@ export function QueryErrorState({
   return <ErrorState title={title} message={apiErrorMessage(error)} onRetry={onRetry} />;
 }
 
+/** Plain-English descriptions for the permission token(s) behind a forbidden view. */
+function forbiddenNeeds(permission: string): string[] {
+  const tokens = permission
+    .split(/\s+(?:or|and)\s+|[,/]/i)
+    .map((token) => token.trim())
+    .filter(Boolean);
+  const messages = tokens
+    .map((token) => permissionMessage(token))
+    .filter((message): message is string => Boolean(message));
+  return [...new Set(messages)];
+}
+
 export function ForbiddenState({ permission, homePath }: { permission: string; homePath?: string | null }) {
+  const needs = forbiddenNeeds(permission);
   return (
     <GlassCard as="div" padding="lg" className="mx-auto max-w-lg text-center">
       <div
@@ -81,10 +95,13 @@ export function ForbiddenState({ permission, homePath }: { permission: string; h
       </div>
       <h2 className="text-lg font-semibold text-ink">Not authorised</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        Your account does not have permission to use this section. It requires the{" "}
-        <code className="rounded-xs border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-ink">{permission}</code>{" "}
-        permission. Ask an administrator if you need access.
+        Your account doesn&apos;t have access to this section. Ask an administrator if you need it.
       </p>
+      {needs.length > 0 ? (
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Needs: {needs.join(" or ")}
+        </p>
+      ) : null}
       {homePath ? (
         <div className="mt-4">
           <Link to={homePath} className={buttonClass("secondary", "md")}>
