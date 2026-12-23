@@ -54,6 +54,21 @@ export const ROLE_LABELS: Record<string, string> = {
   EDITOR: "Website editor",
 };
 
+/** Role default permission sets (docs/database.md#users) — preview only; the backend applies them when `permissions` is omitted. */
+export const ROLE_DEFAULT_PERMISSIONS: Record<string, readonly string[]> = {
+  ADMIN: ALL_PERMISSIONS,
+  EDITOR: ["products.manage", "enquiries.manage"],
+  SALES_EXEC: ["sales.work"],
+  DISPATCH: ["dispatch.mark", "proformas.view_all"],
+  MANAGER: [
+    "proformas.view_all",
+    "visits.view_all",
+    "reports.export",
+    "customers.assign",
+    "data.import",
+  ],
+};
+
 export function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? "Staff member";
 }

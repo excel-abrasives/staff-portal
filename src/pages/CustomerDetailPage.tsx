@@ -900,6 +900,7 @@ function CustomerEditDrawer({
         <input
           id="customer-edit-name"
           value={name}
+          maxLength={160}
           onChange={(event) => setName(event.target.value)}
           className={inputClass}
         />
@@ -913,6 +914,7 @@ function CustomerEditDrawer({
           <input
             id="customer-edit-contact"
             value={contactPerson}
+            maxLength={120}
             onChange={(event) => setContactPerson(event.target.value)}
             className={inputClass}
           />
@@ -922,6 +924,7 @@ function CustomerEditDrawer({
             id="customer-edit-mobile"
             type="tel"
             value={mobile}
+            maxLength={20}
             onChange={(event) => setMobile(event.target.value)}
             className={inputClass}
           />
@@ -932,6 +935,7 @@ function CustomerEditDrawer({
           id="customer-edit-email"
           type="email"
           value={email}
+          maxLength={190}
           onChange={(event) => setEmail(event.target.value)}
           className={inputClass}
         />
@@ -945,6 +949,7 @@ function CustomerEditDrawer({
         <textarea
           id="customer-edit-address"
           value={billingAddress}
+          maxLength={4000}
           onChange={(event) => setBillingAddress(event.target.value)}
           className={textareaClass}
         />
@@ -954,6 +959,7 @@ function CustomerEditDrawer({
           <input
             id="customer-edit-gstin"
             value={gstin}
+            maxLength={20}
             onChange={(event) => setGstin(event.target.value)}
             className={inputClass}
           />
@@ -1043,6 +1049,7 @@ function CustomerEditDrawer({
           <textarea
             id="customer-edit-notes"
             value={notes}
+            maxLength={4000}
             onChange={(event) => setNotes(event.target.value)}
             className={textareaClass}
           />

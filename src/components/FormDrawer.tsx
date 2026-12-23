@@ -7,6 +7,8 @@ interface FormDrawerProps {
   title: string;
   onClose: () => void;
   formId: string;
+  /** Stable id for the dialog panel (used by trigger `aria-controls`). */
+  drawerId?: string;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   saving: boolean;
   formError?: string | null;
@@ -26,6 +28,7 @@ export function FormDrawer({
   title,
   onClose,
   formId,
+  drawerId,
   onSubmit,
   saving,
   formError,
@@ -46,6 +49,7 @@ export function FormDrawer({
         if (!saving) onClose();
       }}
       title={title}
+      id={drawerId}
       width={width}
       footer={
         <>

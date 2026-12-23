@@ -3,7 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, ApiError, parseFieldErrors } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatIST, nullIfBlank } from "../lib/format";
-import { ALL_PERMISSIONS, ROLES, permissionMessage, roleLabel } from "../lib/permissions";
+import {
+  ALL_PERMISSIONS,
+  ROLE_DEFAULT_PERMISSIONS,
+  ROLES,
+  permissionMessage,
+  roleLabel,
+} from "../lib/permissions";
 import { useConfirmAction } from "../lib/useConfirmAction";
 import type { Paged, User } from "../lib/types";
 import { Badge } from "../components/Badge";
@@ -249,7 +255,13 @@ export function UsersPage() {
         title="Users"
         subtitle="Staff accounts, roles and what each person can do."
         actions={
-          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setDrawer({ mode: "create" })}>
+          <Button
+            icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+            aria-haspopup="dialog"
+            aria-expanded={drawer !== null}
+            aria-controls="user-drawer"
+            onClick={() => setDrawer({ mode: "create" })}
+          >
             New user
           </Button>
         }
@@ -312,6 +324,9 @@ export function UsersPage() {
                 <Button
                   size="sm"
                   icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  aria-haspopup="dialog"
+                  aria-expanded={drawer !== null}
+                  aria-controls="user-drawer"
                   onClick={() => setDrawer({ mode: "create" })}
                 >
                   New user
@@ -425,21 +440,32 @@ function UserDrawer({
       ? user.permissions.filter((flag) => (ALL_PERMISSIONS as readonly string[]).includes(flag))
       : [],
   );
+  const [permissionsTouched, setPermissionsTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const isAdminRole = role === "ADMIN";
+  // Until the admin edits a checkbox, show what the backend will store: the existing
+  // permissions on an unchanged role, or the new role's defaults on create / role change.
+  const usingRoleDefaults =
+    !permissionsTouched && (!user || role !== user.role);
+  const displayedPermissions = isAdminRole
+    ? [...ALL_PERMISSIONS]
+    : usingRoleDefaults
+      ? (ROLE_DEFAULT_PERMISSIONS[role] ?? [])
+      : permissions;
 
   const handleRoleChange = (nextRole: string) => {
-    if (role === "ADMIN" && nextRole !== "ADMIN") setPermissions([]);
     setRole(nextRole);
   };
 
   const togglePermission = (flag: string, checked: boolean) => {
-    setPermissions((previous) =>
-      checked ? [...new Set([...previous, flag])] : previous.filter((value) => value !== flag),
-    );
+    setPermissionsTouched(true);
+    setPermissions((previous) => {
+      const base = usingRoleDefaults ? (ROLE_DEFAULT_PERMISSIONS[role] ?? []) : previous;
+      return checked ? [...new Set([...base, flag])] : base.filter((value) => value !== flag);
+    });
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -463,7 +489,7 @@ function UserDrawer({
       role,
       isActive,
     };
-    if (!isAdminRole) basePayload.permissions = permissions;
+    if (!isAdminRole && permissionsTouched) basePayload.permissions = permissions;
 
     try {
       if (user) {
@@ -489,6 +515,7 @@ function UserDrawer({
       title={user ? `Edit user: ${user.name}` : "New user"}
       onClose={onClose}
       formId="user-form"
+      drawerId="user-drawer"
       onSubmit={handleSubmit}
       saving={saving}
       formError={formError}
@@ -539,7 +566,7 @@ function UserDrawer({
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="text-sm font-medium text-ink">Permissions</span>
           <span className="text-xs text-muted">
-            {isAdminRole ? "All permissions included" : `${permissions.length} selected`}
+            {isAdminRole ? "All permissions included" : `${displayedPermissions.length} selected`}
           </span>
         </div>
         {fieldErrors.permissions ? (
@@ -549,13 +576,17 @@ function UserDrawer({
           <p className="mb-2 rounded-control border border-info/25 bg-info-soft px-3 py-2 text-xs leading-relaxed text-info">
             Admins automatically have every permission.
           </p>
+        ) : usingRoleDefaults ? (
+          <p className="mb-2 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">
+            Showing the default permissions for this role. Tick or untick any to customise them.
+          </p>
         ) : null}
         <GlassCard as="div" tone="subtle" padding="sm" className="flex flex-col gap-2.5">
           {ALL_PERMISSIONS.map((flag) => (
             <CheckboxField
               key={flag}
               label={permissionMessage(flag) ?? "Use this section"}
-              checked={isAdminRole ? true : permissions.includes(flag)}
+              checked={isAdminRole ? true : displayedPermissions.includes(flag)}
               disabled={isAdminRole}
               onChange={(checked) => togglePermission(flag, checked)}
             />

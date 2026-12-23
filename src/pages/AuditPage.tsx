@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiErrorMessage, apiGet } from "../lib/api";
 import { formatIST } from "../lib/format";
+import { roleLabel } from "../lib/permissions";
 import { useDebouncedValue } from "../lib/hooks";
 import type { AuditLogItem, Paged } from "../lib/types";
 import { Button } from "../components/Button";
@@ -78,9 +79,7 @@ export function AuditPage() {
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="font-medium text-ink">{entry.actorName}</span>
             {entry.actorRole ? (
-              <span className="font-mono text-[10px] tracking-[0.08em] text-muted uppercase">
-                {entry.actorRole}
-              </span>
+              <span className="text-[11px] text-muted">{roleLabel(entry.actorRole)}</span>
             ) : null}
           </div>
         ) : (

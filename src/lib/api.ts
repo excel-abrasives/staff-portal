@@ -20,8 +20,28 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   unauthorizedHandler = handler;
 }
 
+type PasswordChangeRequiredHandler = () => void;
+let passwordChangeRequiredHandler: PasswordChangeRequiredHandler | null = null;
+
+/** Registered by AuthProvider so a `PASSWORD_CHANGE_REQUIRED` 403 forces the change-password state. */
+export function setPasswordChangeRequiredHandler(handler: PasswordChangeRequiredHandler | null): void {
+  passwordChangeRequiredHandler = handler;
+}
+
 /** Auth endpoints whose 401s are handled by their own screens, not the global redirect. */
 const LOCAL_401_PATHS = ["/auth/login", "/auth/me", "/auth/logout", "/auth/change-password"];
+
+/** Endpoints still allowed by the backend while mustChangePassword is set (no forced-modal trigger). */
+const PASSWORD_CHANGE_ALLOWED_PATHS = [
+  "/auth/me",
+  "/auth/change-password",
+  "/auth/logout",
+  "/auth/app/refresh",
+];
+
+function matchesPath(path: string, prefixes: string[]): boolean {
+  return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}?`));
+}
 
 const REQUEST_TIMEOUT_MS = 20_000;
 const TIMEOUT_MESSAGE = "The server took too long to respond. Try again.";
@@ -152,12 +172,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       envelope?.message ?? `Request failed (${res.status})`,
       envelope?.details,
     );
-    if (
-      res.status === 401 &&
-      !options.skipAuthRedirect &&
-      !LOCAL_401_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}?`))
-    ) {
+    if (!options.skipAuthRedirect && res.status === 401 && !matchesPath(path, LOCAL_401_PATHS)) {
       unauthorizedHandler?.();
+    } else if (
+      !options.skipAuthRedirect &&
+      res.status === 403 &&
+      error.code === "PASSWORD_CHANGE_REQUIRED" &&
+      !matchesPath(path, PASSWORD_CHANGE_ALLOWED_PATHS)
+    ) {
+      passwordChangeRequiredHandler?.();
     }
     throw error;
   }
@@ -260,6 +283,13 @@ async function downloadFile(
     }
     const error = errorFromEnvelope(res.status, data, `Download failed (${res.status})`);
     if (res.status === 401) unauthorizedHandler?.();
+    else if (
+      res.status === 403 &&
+      error.code === "PASSWORD_CHANGE_REQUIRED" &&
+      !matchesPath(path, PASSWORD_CHANGE_ALLOWED_PATHS)
+    ) {
+      passwordChangeRequiredHandler?.();
+    }
     throw error;
   }
 

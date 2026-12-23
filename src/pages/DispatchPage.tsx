@@ -354,7 +354,7 @@ export function DispatchPage() {
         <Button
           size="sm"
           disabled={!canDispatch}
-          disabledReason={!canDispatch ? "Requires dispatch.mark" : undefined}
+          disabledReason={!canDispatch ? "Marking PIs dispatched needs dispatch access — ask an administrator if you need it." : undefined}
           aria-describedby={!canDispatch ? "dispatch-permission-hint" : undefined}
           onClick={() => setTarget(item)}
         >
@@ -421,7 +421,7 @@ export function DispatchPage() {
       >
         {!canDispatch ? (
           <p id="dispatch-permission-hint" className="mb-3 text-xs leading-relaxed text-muted">
-            Mark dispatched requires the <span className="font-mono">dispatch.mark</span> permission.
+            Marking PIs dispatched needs dispatch access — ask an administrator if you need it.
           </p>
         ) : null}
         {queueQuery.isLoading ? (

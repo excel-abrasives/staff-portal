@@ -2,11 +2,12 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiErrorMessage, apiGet, apiPost } from "../lib/api";
+import { apiDelete, apiErrorMessage, apiGet, apiPost } from "../lib/api";
 import { formatIST } from "../lib/format";
 import { useAuth } from "../lib/auth";
 import type { NotificationRow, NotificationsResponse } from "../lib/types";
 import { Button } from "./Button";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Drawer } from "./Drawer";
 import { ErrorBanner } from "./ErrorBanner";
 import { BellIcon } from "./Icons";
@@ -47,6 +48,9 @@ export function NotificationsBell() {
   const [markingAll, setMarkingAll] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ["notifications"],
@@ -78,6 +82,23 @@ export function NotificationsBell() {
     }
   };
 
+  const canClear = unreadCount === 0 && items.length > 0;
+
+  const handleClearAll = async () => {
+    if (clearing) return;
+    setClearError(null);
+    setClearing(true);
+    try {
+      await apiDelete("/notifications");
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      setClearOpen(false);
+    } catch (err) {
+      setClearError(apiErrorMessage(err));
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const handleOpenNotification = async (notification: NotificationRow) => {
     if (openingId) return;
     setActionError(null);
@@ -106,6 +127,7 @@ export function NotificationsBell() {
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls="notifications-drawer"
         title="Notifications"
         className="relative inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line text-chalk transition-colors duration-150 hover:border-signal hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
@@ -126,6 +148,7 @@ export function NotificationsBell() {
               open
               onClose={() => setOpen(false)}
               title="Notifications"
+              id="notifications-drawer"
               width="md"
               footer={
                 <>
@@ -133,7 +156,11 @@ export function NotificationsBell() {
                     <span id="notifications-all-read-hint" className="self-center text-xs text-muted">
                       All notifications are read
                     </span>
-                  ) : null}
+                  ) : (
+                    <span id="notifications-clear-hint" className="self-center text-xs text-muted">
+                      Mark all as read first
+                    </span>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"
@@ -144,6 +171,25 @@ export function NotificationsBell() {
                     onClick={() => void handleMarkAll()}
                   >
                     Mark all read
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!canClear || clearing || markingAll || openingId !== null}
+                    disabledReason={
+                      unreadCount > 0
+                        ? "Mark all as read first"
+                        : items.length === 0
+                          ? "There are no notifications to clear"
+                          : undefined
+                    }
+                    aria-describedby={unreadCount > 0 ? "notifications-clear-hint" : undefined}
+                    onClick={() => {
+                      setClearError(null);
+                      setClearOpen(true);
+                    }}
+                  >
+                    Clear all
                   </Button>
                 </>
               }
@@ -218,6 +264,27 @@ export function NotificationsBell() {
                 )}
               </div>
             </Drawer>,
+            document.body,
+          )
+        : null}
+
+      {clearOpen
+        ? createPortal(
+            <ConfirmDialog
+              open
+              title="Clear all notifications?"
+              message="This permanently removes all read notifications from your inbox. Unread notifications are never deleted."
+              confirmLabel="Clear all"
+              tone="danger"
+              loading={clearing}
+              error={clearError}
+              onCancel={() => {
+                if (clearing) return;
+                setClearOpen(false);
+                setClearError(null);
+              }}
+              onConfirm={() => void handleClearAll()}
+            />,
             document.body,
           )
         : null}

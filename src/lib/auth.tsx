@@ -1,6 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiErrorMessage, apiGet, apiPost, ApiError, setUnauthorizedHandler } from "./api";
+import {
+  apiErrorMessage,
+  apiGet,
+  apiPost,
+  ApiError,
+  setPasswordChangeRequiredHandler,
+  setUnauthorizedHandler,
+} from "./api";
 import type { Session } from "./types";
 
 interface AuthContextValue {
@@ -44,7 +51,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
       queryClient.setQueryData(["me"], null);
     });
-    return () => setUnauthorizedHandler(null);
+    setPasswordChangeRequiredHandler(() => {
+      queryClient.setQueryData<Session | null>(["me"], (previous) =>
+        previous ? { ...previous, user: { ...previous.user, mustChangePassword: true } } : previous,
+      );
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+      setPasswordChangeRequiredHandler(null);
+    };
   }, [queryClient]);
 
   const login = useCallback(

@@ -392,7 +392,12 @@ export function AppShell() {
         </main>
       </div>
 
-      {passwordOpen ? <ChangePasswordModal onClose={() => setPasswordOpen(false)} /> : null}
+      {passwordOpen || user?.mustChangePassword ? (
+        <ChangePasswordModal
+          forced={Boolean(user?.mustChangePassword)}
+          onClose={() => setPasswordOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

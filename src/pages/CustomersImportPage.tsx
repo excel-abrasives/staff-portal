@@ -56,7 +56,7 @@ function detailsText(value: unknown): string | null {
 
 function describeImportError(err: unknown): string {
   if (isApiErrorStatus(err, 403)) {
-    return "Your account does not have permission to import customers (data.import).";
+    return "Your account does not have permission to import customers. Ask an administrator if you need it.";
   }
   if (isApiErrorStatus(err, 413)) {
     return "The file is too large. Maximum size is 2 MB.";

@@ -211,6 +211,9 @@ export function CustomersPage() {
               {canWrite ? (
                 <Button
                   icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  aria-haspopup="dialog"
+                  aria-expanded={drawerOpen}
+                  aria-controls="customer-create-drawer"
                   onClick={() => setCreateOpen(true)}
                 >
                   New customer
@@ -230,7 +233,8 @@ export function CustomersPage() {
             id="customers-search"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            maxLength={100}
+            onChange={(event) => setSearch(event.target.value.slice(0, 100))}
             placeholder="Search name or mobile"
             icon={<SearchIcon className="h-4 w-4" />}
           />
@@ -340,6 +344,9 @@ export function CustomersPage() {
                     <Button
                       size="sm"
                       icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                      aria-haspopup="dialog"
+                      aria-expanded={drawerOpen}
+                      aria-controls="customer-create-drawer"
                       onClick={() => setCreateOpen(true)}
                     >
                       New customer
@@ -492,6 +499,7 @@ function CustomerCreateDrawer({
       title="New customer"
       onClose={onClose}
       formId="customer-create-form"
+      drawerId="customer-create-drawer"
       onSubmit={handleSubmit}
       saving={saving}
       formError={formError}
@@ -502,6 +510,7 @@ function CustomerCreateDrawer({
         <input
           id="customer-name"
           value={name}
+          maxLength={160}
           onChange={(event) => setName(event.target.value)}
           className={inputClass}
         />
@@ -511,6 +520,7 @@ function CustomerCreateDrawer({
           <input
             id="customer-contact"
             value={contactPerson}
+            maxLength={120}
             onChange={(event) => setContactPerson(event.target.value)}
             className={inputClass}
           />
@@ -520,6 +530,7 @@ function CustomerCreateDrawer({
             id="customer-mobile"
             type="tel"
             value={mobile}
+            maxLength={20}
             onChange={(event) => setMobile(event.target.value)}
             className={inputClass}
           />
@@ -530,6 +541,7 @@ function CustomerCreateDrawer({
           id="customer-email"
           type="email"
           value={email}
+          maxLength={190}
           onChange={(event) => setEmail(event.target.value)}
           className={inputClass}
         />
@@ -543,6 +555,7 @@ function CustomerCreateDrawer({
         <textarea
           id="customer-address"
           value={billingAddress}
+          maxLength={4000}
           onChange={(event) => setBillingAddress(event.target.value)}
           className={textareaClass}
         />
@@ -552,6 +565,7 @@ function CustomerCreateDrawer({
           <input
             id="customer-gstin"
             value={gstin}
+            maxLength={20}
             onChange={(event) => setGstin(event.target.value)}
             className={inputClass}
           />
@@ -670,6 +684,7 @@ function CustomerCreateDrawer({
           <textarea
             id="customer-notes"
             value={notes}
+            maxLength={4000}
             onChange={(event) => setNotes(event.target.value)}
             className={textareaClass}
           />

@@ -6,6 +6,8 @@ interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Stable id for the dialog panel so trigger buttons can point `aria-controls` at it. */
+  id?: string;
   children: ReactNode;
   footer?: ReactNode;
   width?: "md" | "lg" | "xl";
@@ -17,7 +19,7 @@ const WIDTH_CLASS: Record<NonNullable<DrawerProps["width"]>, string> = {
   xl: "sm:max-w-4xl",
 };
 
-export function Drawer({ open, onClose, title, children, footer, width = "lg" }: DrawerProps) {
+export function Drawer({ open, onClose, title, id, children, footer, width = "lg" }: DrawerProps) {
   const panelRef = useRef<HTMLElement>(null);
   const titleId = useId();
   useDialogFocus(open, panelRef, onClose);
@@ -33,6 +35,7 @@ export function Drawer({ open, onClose, title, children, footer, width = "lg" }:
     >
       <aside
         ref={panelRef}
+        id={id}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

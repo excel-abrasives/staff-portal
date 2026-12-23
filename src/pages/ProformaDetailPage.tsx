@@ -354,9 +354,7 @@ export function ProformaDetailPage() {
             role="status"
             className="mb-4 rounded-control border border-border bg-surface px-4 py-3 text-sm text-ink"
           >
-            Read-only — editing or issuing draft PIs requires the{" "}
-            <code className="rounded-xs border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs">sales.work</code>{" "}
-            permission.
+            Editing or issuing draft PIs isn&apos;t included in your access — ask an administrator if you need it.
           </div>
           <GlassCard as="section" padding="md" className="mb-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
