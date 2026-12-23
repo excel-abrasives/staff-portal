@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiErrorMessage, apiGet } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { customerOptionLabel, fetchAllCustomers } from "../lib/customers";
 import { formatIST } from "../lib/format";
 import { formatINR } from "../lib/money";
@@ -27,6 +28,8 @@ function isStatusFilter(value: string): value is "" | "DRAFT" | "ISSUED" | "CANC
 
 export function ProformasPage() {
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission("sales.work");
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawStatus = searchParams.get("status") ?? "";
@@ -150,9 +153,11 @@ export function ProformasPage() {
         title="PIs"
         subtitle="Proforma invoices within your scope. Click a row to open a draft or issued PI."
         actions={
-          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => navigate("/proformas/new")}>
-            New PI
-          </Button>
+          canWrite ? (
+            <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => navigate("/proformas/new")}>
+              New PI
+            </Button>
+          ) : undefined
         }
       />
 
@@ -282,14 +287,16 @@ export function ProformasPage() {
                 message={
                   hasFilters
                     ? "Try another status, customer or date range."
-                    : "Create a new PI to draft a proforma invoice and issue it."
+                    : canWrite
+                      ? "Create a new PI to draft a proforma invoice and issue it."
+                      : "Proforma invoices shared with you will appear here."
                 }
                 action={
                   hasFilters ? (
                     <Button variant="secondary" size="sm" onClick={clearFilters}>
                       Clear filters
                     </Button>
-                  ) : (
+                  ) : canWrite ? (
                     <Button
                       size="sm"
                       icon={<PlusIcon className="h-4 w-4 shrink-0" />}
@@ -297,7 +304,7 @@ export function ProformasPage() {
                     >
                       New PI
                     </Button>
-                  )
+                  ) : undefined
                 }
               />
             }

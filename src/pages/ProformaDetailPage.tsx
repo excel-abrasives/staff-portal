@@ -11,6 +11,7 @@ import {
   parseFieldErrors,
 } from "../lib/api";
 import { formatDateOnly, todayIstDate } from "../lib/date";
+import { useAuth } from "../lib/auth";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
 import {
@@ -162,6 +163,8 @@ export function ProformaDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission("sales.work");
 
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueLoading, setIssueLoading] = useState(false);
@@ -287,7 +290,171 @@ export function ProformaDetailPage() {
     );
   }
 
+  const itemColumns: Column<ProformaItem>[] = [
+    {
+      key: "description",
+      header: "Description",
+      cell: (item) => {
+        const specs = specEntries(item.spec);
+        return (
+          <div className="min-w-0">
+            <p className="font-medium text-ink">{item.itemName}</p>
+            {specs.length > 0 ? (
+              <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted">
+                {specs.map(([key, value]) => (
+                  <li key={key} className="break-words">
+                    <span className="font-mono">{key}:</span> {value}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: "qty",
+      header: "Qty",
+      className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
+      cell: (item) => `${item.qty} ${item.unit}`,
+    },
+    {
+      key: "rate",
+      header: "Rate",
+      headerClassName: "text-right",
+      className: "text-right whitespace-nowrap font-mono text-xs text-ink tabular-nums",
+      cell: (item) => formatINR(item.rate),
+    },
+    {
+      key: "taxPct",
+      header: "Tax %",
+      headerClassName: "text-right",
+      className: "text-right whitespace-nowrap font-mono text-xs text-ink tabular-nums",
+      cell: (item) => formatPercent(item.taxPct),
+    },
+    {
+      key: "lineTotal",
+      header: "Amount",
+      headerClassName: "text-right",
+      className: "text-right whitespace-nowrap font-mono text-xs font-medium text-ink tabular-nums",
+      cell: (item) => formatINR(item.lineTotal),
+    },
+  ];
+
   if (detail.status === "DRAFT") {
+    if (!canWrite) {
+      return (
+        <div>
+          <PageHeader
+            title="Draft PI"
+            subtitle={`Draft for ${detail.customer.name} · ${formatINR(detail.total)}`}
+            backTo={{ to: "/proformas", label: "PIs" }}
+          />
+          <div
+            role="status"
+            className="mb-4 rounded-control border border-border bg-surface px-4 py-3 text-sm text-ink"
+          >
+            Read-only — editing or issuing draft PIs requires the{" "}
+            <code className="rounded-xs border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs">sales.work</code>{" "}
+            permission.
+          </div>
+          <GlassCard as="section" padding="md" className="mb-4">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+                {detail.customer.name}
+              </h2>
+              <Badge status={detail.status}>{detail.status}</Badge>
+              <Badge tone="neutral">{detail.dispatchRule}</Badge>
+            </div>
+            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <dt className={detailLabel}>Customer</dt>
+                <dd className="mt-1 text-sm font-medium text-ink">{detail.customer.name}</dd>
+              </div>
+              <div>
+                <dt className={detailLabel}>Mobile</dt>
+                <dd className="mt-1 font-mono text-xs text-ink">{detail.customer.mobile}</dd>
+              </div>
+              <div>
+                <dt className={detailLabel}>Email</dt>
+                <dd className="mt-1 text-sm break-words text-ink">{detail.customer.email || "—"}</dd>
+              </div>
+              <div>
+                <dt className={detailLabel}>Created by</dt>
+                <dd className="mt-1 text-sm text-ink">{detail.createdBy.name}</dd>
+              </div>
+              <div>
+                <dt className={detailLabel}>Created</dt>
+                <dd className="mt-1 font-mono text-xs text-muted tabular-nums">
+                  {formatIST(detail.createdAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className={detailLabel}>Updated</dt>
+                <dd className="mt-1 font-mono text-xs text-muted tabular-nums">
+                  {formatIST(detail.updatedAt)}
+                </dd>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <dt className={detailLabel}>Billing address</dt>
+                <dd className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+                  {detail.customer.billingAddress || "—"}
+                </dd>
+              </div>
+            </dl>
+          </GlassCard>
+
+          <section className="mb-6">
+            <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">Items</h2>
+            <DataTable
+              columns={itemColumns}
+              rows={detail.items}
+              rowKey={(item) => item.id}
+              caption="PI items"
+              minWidthClass="min-w-[760px]"
+              empty={<EmptyState title="No items on this PI" />}
+            />
+            <dl className="mt-3 ml-auto grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-muted">Subtotal</dt>
+              <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.subtotal)}</dd>
+              {!isZeroDecimal(detail.discountTotal) ? (
+                <>
+                  <dt className="text-muted">Discount</dt>
+                  <dd className="text-right font-mono text-ink tabular-nums">
+                    {formatINR(detail.discountTotal)}
+                  </dd>
+                </>
+              ) : null}
+              <dt className="text-muted">Tax</dt>
+              <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.taxTotal)}</dd>
+              <dt className="font-semibold text-ink">Total</dt>
+              <dd className="text-right font-mono text-base font-semibold text-ink tabular-nums">
+                {formatINR(detail.total)}
+              </dd>
+            </dl>
+          </section>
+
+          <GlassCard as="section" padding="md" className="mb-4">
+            <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Notes &amp; terms</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <h3 className={detailLabel}>Notes</h3>
+                <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+                  {detail.notes || "—"}
+                </p>
+              </div>
+              <div>
+                <h3 className={detailLabel}>Terms</h3>
+                <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+                  {detail.terms || "—"}
+                </p>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+      );
+    }
+
     return (
       <div>
         <PageHeader
@@ -366,57 +533,6 @@ export function ProformaDetailPage() {
       : isIssued && !approvedIsZero
         ? "Cannot cancel: an approved payment exists"
         : null;
-
-  const itemColumns: Column<ProformaItem>[] = [
-    {
-      key: "description",
-      header: "Description",
-      cell: (item) => {
-        const specs = specEntries(item.spec);
-        return (
-          <div className="min-w-0">
-            <p className="font-medium text-ink">{item.itemName}</p>
-            {specs.length > 0 ? (
-              <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted">
-                {specs.map(([key, value]) => (
-                  <li key={key} className="break-words">
-                    <span className="font-mono">{key}:</span> {value}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        );
-      },
-    },
-    {
-      key: "qty",
-      header: "Qty",
-      className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
-      cell: (item) => `${item.qty} ${item.unit}`,
-    },
-    {
-      key: "rate",
-      header: "Rate",
-      headerClassName: "text-right",
-      className: "text-right whitespace-nowrap font-mono text-xs text-ink tabular-nums",
-      cell: (item) => formatINR(item.rate),
-    },
-    {
-      key: "taxPct",
-      header: "Tax %",
-      headerClassName: "text-right",
-      className: "text-right whitespace-nowrap font-mono text-xs text-ink tabular-nums",
-      cell: (item) => formatPercent(item.taxPct),
-    },
-    {
-      key: "lineTotal",
-      header: "Amount",
-      headerClassName: "text-right",
-      className: "text-right whitespace-nowrap font-mono text-xs font-medium text-ink tabular-nums",
-      cell: (item) => formatINR(item.lineTotal),
-    },
-  ];
 
   const paymentColumns: Column<ProformaPayment>[] = [
     {
@@ -606,7 +722,7 @@ export function ProformaDetailPage() {
             >
               Download PDF
             </Button>
-            {isIssued ? (
+            {canWrite && isIssued ? (
               <>
                 <Button variant="secondary" size="sm" icon={<MailIcon className="h-4 w-4 shrink-0" />} onClick={() => setActiveDrawer("email")}>
                   Send email
@@ -647,7 +763,7 @@ export function ProformaDetailPage() {
           </div>
         </div>
 
-        {isIssued && (reviseBlockedReason || cancelBlockedReason) ? (
+        {canWrite && isIssued && (reviseBlockedReason || cancelBlockedReason) ? (
           <div className="mt-3 flex flex-col gap-1 rounded-control border border-border bg-surface-2/60 px-3 py-2 text-xs text-muted">
             {reviseBlockedReason ? (
               <p id="pi-revise-blocked-hint">Revise: {reviseBlockedReason}.</p>
@@ -898,7 +1014,11 @@ export function ProformaDetailPage() {
           empty={
             <EmptyState
               title="No payment claims yet"
-              message="Record a payment claim or share the pay link so the customer can report a payment."
+              message={
+                canWrite
+                  ? "Record a payment claim or share the pay link so the customer can report a payment."
+                  : "Payment claims for this PI will appear here."
+              }
             />
           }
         />
@@ -912,7 +1032,16 @@ export function ProformaDetailPage() {
           rowKey={(share) => share.id}
           caption="PI shares"
           minWidthClass="min-w-[720px]"
-          empty={<EmptyState title="Not shared yet" message="Email and WhatsApp handoff records will appear here." />}
+          empty={
+            <EmptyState
+              title="Not shared yet"
+              message={
+                canWrite
+                  ? "Email and WhatsApp handoff records will appear here."
+                  : "Share records for this PI will appear here."
+              }
+            />
+          }
         />
       </section>
 
@@ -943,23 +1072,23 @@ export function ProformaDetailPage() {
         )}
       </section>
 
-      {activeDrawer === "whatsapp" ? (
+      {canWrite && activeDrawer === "whatsapp" ? (
         <WhatsAppShareDrawer
           detail={detail}
           onClose={() => setActiveDrawer(null)}
           downloadPdf={downloadPdfFor}
         />
       ) : null}
-      {activeDrawer === "email" ? (
+      {canWrite && activeDrawer === "email" ? (
         <EmailShareDrawer detail={detail} onClose={() => setActiveDrawer(null)} />
       ) : null}
-      {activeDrawer === "revise" ? (
+      {canWrite && activeDrawer === "revise" ? (
         <ReviseDrawer detail={detail} onClose={() => setActiveDrawer(null)} />
       ) : null}
-      {activeDrawer === "claim" ? (
+      {canWrite && activeDrawer === "claim" ? (
         <RecordClaimDrawer detail={detail} onClose={() => setActiveDrawer(null)} />
       ) : null}
-      {activeDrawer === "cancel" ? (
+      {canWrite && activeDrawer === "cancel" ? (
         <CancelPiDrawer detail={detail} onClose={() => setActiveDrawer(null)} />
       ) : null}
     </div>

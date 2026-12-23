@@ -39,7 +39,14 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
                 <Route path="/" element={<DashboardPage />} />
-                <Route path="/customers" element={<CustomersPage />} />
+                <Route
+                  path="/customers"
+                  element={
+                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                      <CustomersPage />
+                    </RequireAnyPermission>
+                  }
+                />
                 <Route
                   path="/customers/import"
                   element={
@@ -48,10 +55,38 @@ export default function App() {
                     </RequirePermission>
                   }
                 />
-                <Route path="/customers/:id" element={<CustomerDetailPage />} />
-                <Route path="/proformas" element={<ProformasPage />} />
-                <Route path="/proformas/new" element={<ProformaEditorPage />} />
-                <Route path="/proformas/:id" element={<ProformaDetailPage />} />
+                <Route
+                  path="/customers/:id"
+                  element={
+                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                      <CustomerDetailPage />
+                    </RequireAnyPermission>
+                  }
+                />
+                <Route
+                  path="/proformas"
+                  element={
+                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                      <ProformasPage />
+                    </RequireAnyPermission>
+                  }
+                />
+                <Route
+                  path="/proformas/new"
+                  element={
+                    <RequirePermission permission="sales.work">
+                      <ProformaEditorPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/proformas/:id"
+                  element={
+                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                      <ProformaDetailPage />
+                    </RequireAnyPermission>
+                  }
+                />
                 <Route
                   path="/approvals"
                   element={
@@ -68,7 +103,14 @@ export default function App() {
                     </RequireAnyPermission>
                   }
                 />
-                <Route path="/visits" element={<VisitsPage />} />
+                <Route
+                  path="/visits"
+                  element={
+                    <RequireAnyPermission permissions={["sales.work", "visits.view_all"]}>
+                      <VisitsPage />
+                    </RequireAnyPermission>
+                  }
+                />
                 <Route
                   path="/audit"
                   element={

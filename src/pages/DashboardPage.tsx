@@ -17,7 +17,7 @@ const STAT_CARDS: {
   permission?: string;
   anyPermission?: string[];
 }[] = [
-  { key: "todayPis", label: "Today's PIs", to: "/proformas" },
+  { key: "todayPis", label: "Today's PIs", to: "/proformas", anyPermission: ["sales.work", "proformas.view_all"] },
   { key: "awaitingApproval", label: "Awaiting approval", to: "/approvals", permission: "payments.approve" },
   {
     key: "dispatchQueue",
@@ -25,9 +25,9 @@ const STAT_CARDS: {
     to: "/dispatch",
     anyPermission: ["dispatch.mark", "proformas.view_all"],
   },
-  { key: "visitsToday", label: "Visits today", to: "/visits" },
+  { key: "visitsToday", label: "Visits today", to: "/visits", anyPermission: ["sales.work", "visits.view_all"] },
   { key: "newEnquiries", label: "New enquiries", to: "/enquiries", permission: "enquiries.manage" },
-  { key: "myDrafts", label: "My drafts", to: "/proformas?status=DRAFT" },
+  { key: "myDrafts", label: "My drafts", to: "/proformas?status=DRAFT", anyPermission: ["sales.work", "proformas.view_all"] },
 ];
 
 export function DashboardPage() {
@@ -42,6 +42,9 @@ export function DashboardPage() {
 
   const counts = query.data;
   const visibleCards = STAT_CARDS.filter((card) => canSeePermission(permissions, card));
+  const canWorkSales = hasPermission("sales.work");
+  const canManageProducts = hasPermission("products.manage");
+  const hasQuickActions = canWorkSales || canManageProducts;
 
   return (
     <div>
@@ -50,32 +53,38 @@ export function DashboardPage() {
         subtitle="Today's workload across sales, dispatch and the website — counts come live from the API."
       />
 
-      <GlassCard as="section" padding="md" className="mb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Quick actions</h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              Jump straight into the tasks you do most.
-            </p>
+      {hasQuickActions ? (
+        <GlassCard as="section" padding="md" className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Quick actions</h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Jump straight into the tasks you do most.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canWorkSales ? (
+                <>
+                  <Link to="/proformas/new" className={buttonClass("primary", "md")}>
+                    <PlusIcon className="h-4 w-4 shrink-0" />
+                    New PI
+                  </Link>
+                  <Link to="/customers?new=1" className={buttonClass("secondary", "md")}>
+                    <UsersIcon className="h-4 w-4 shrink-0" />
+                    New customer
+                  </Link>
+                </>
+              ) : null}
+              {canManageProducts ? (
+                <Link to="/products" className={buttonClass("secondary", "md")}>
+                  <BoxIcon className="h-4 w-4 shrink-0" />
+                  Products
+                </Link>
+              ) : null}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link to="/proformas/new" className={buttonClass("primary", "md")}>
-              <PlusIcon className="h-4 w-4 shrink-0" />
-              New PI
-            </Link>
-            <Link to="/customers?new=1" className={buttonClass("secondary", "md")}>
-              <UsersIcon className="h-4 w-4 shrink-0" />
-              New customer
-            </Link>
-            {hasPermission("products.manage") ? (
-              <Link to="/products" className={buttonClass("secondary", "md")}>
-                <BoxIcon className="h-4 w-4 shrink-0" />
-                Products
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      </GlassCard>
+        </GlassCard>
+      ) : null}
 
       {query.isLoading ? (
         <div role="status" aria-live="polite">

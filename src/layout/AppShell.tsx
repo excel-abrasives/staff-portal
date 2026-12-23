@@ -58,8 +58,18 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Sales",
     items: [
-      { to: "/customers", label: "Customers", icon: UsersIcon },
-      { to: "/proformas", label: "PIs", icon: FileTextIcon },
+      {
+        to: "/customers",
+        label: "Customers",
+        anyPermission: ["sales.work", "proformas.view_all"],
+        icon: UsersIcon,
+      },
+      {
+        to: "/proformas",
+        label: "PIs",
+        anyPermission: ["sales.work", "proformas.view_all"],
+        icon: FileTextIcon,
+      },
       { to: "/approvals", label: "Payment approvals", permission: "payments.approve", icon: CheckIcon },
       {
         to: "/dispatch",
@@ -67,7 +77,12 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         anyPermission: ["dispatch.mark", "proformas.view_all"],
         icon: TruckIcon,
       },
-      { to: "/visits", label: "Visits", icon: MapPinIcon },
+      {
+        to: "/visits",
+        label: "Visits",
+        anyPermission: ["sales.work", "visits.view_all"],
+        icon: MapPinIcon,
+      },
       { to: "/audit", label: "Audit", permission: "reports.export", icon: ShieldIcon },
       { to: "/exports", label: "Exports", permission: "reports.export", icon: DownloadIcon },
     ],

@@ -1,4 +1,4 @@
-/** The 11 permission flags from docs/api-contract.md#permission-flags. */
+/** The 12 permission flags from docs/api-contract.md#permission-flags. */
 export const ALL_PERMISSIONS = [
   "products.manage",
   "enquiries.manage",
@@ -11,6 +11,7 @@ export const ALL_PERMISSIONS = [
   "visits.view_all",
   "customers.assign",
   "data.import",
+  "sales.work",
 ] as const;
 
 export const PERMISSION_LABELS: Record<string, string> = {
@@ -25,6 +26,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "visits.view_all": "View all field visits",
   "customers.assign": "Assign or reassign customers to sales executives",
   "data.import": "Import customer data from spreadsheets",
+  "sales.work": "Work the sales desk (create/edit customers, PIs, payment claims, visits)",
 };
 
 export const ROLES = ["ADMIN", "EDITOR", "SALES_EXEC", "DISPATCH", "MANAGER"] as const;

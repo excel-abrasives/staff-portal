@@ -29,6 +29,7 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { DataTable, type Column } from "../components/DataTable";
+import { FormDisclosure } from "../components/Disclosure";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
 import {
@@ -45,6 +46,19 @@ import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/Stat
 import { useToast } from "../components/Toast";
 
 const detailLabel = "font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase";
+
+const TERMS_FIELDS = [
+  "dispatchRule",
+  "advancePctDefault",
+  "creditLimit",
+  "creditDays",
+  "notes",
+  "isActive",
+];
+
+function hasTermsFieldError(errors: Record<string, string>): boolean {
+  return TERMS_FIELDS.some((key) => Boolean(errors[key]));
+}
 
 const CUSTOMER_FIELDS = new Set([
   "name",
@@ -90,6 +104,8 @@ export function CustomerDetailPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
   const canAssign = hasPermission("customers.assign");
+  const canWriteSales = hasPermission("sales.work");
+  const canEdit = canWriteSales || canAssign;
   const [editOpen, setEditOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
 
@@ -257,7 +273,7 @@ export function CustomerDetailPage() {
         subtitle={customer ? `${customer.mobile}${customer.email ? ` · ${customer.email}` : ""}` : undefined}
         backTo={{ to: "/customers", label: "Customers" }}
         actions={
-          customer ? (
+          customer && canEdit ? (
             <Button onClick={() => setEditOpen(true)}>Edit customer</Button>
           ) : undefined
         }
@@ -589,7 +605,7 @@ export function CustomerDetailPage() {
             )}
           </section>
 
-          {editOpen ? (
+          {canEdit && editOpen ? (
             <CustomerEditDrawer
               customer={customer}
               onClose={() => setEditOpen(false)}
@@ -796,6 +812,7 @@ function CustomerEditDrawer({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -810,16 +827,6 @@ function CustomerEditDrawer({
     if (!trimmedName) localErrors.name = "Name is required";
     if (!trimmedMobile) localErrors.mobile = "Mobile is required";
     if (!trimmedAddress) localErrors.billingAddress = "Billing address is required";
-    // Imported customers can have ADVANCE with no default advance %; allow editing
-    // other fields without forcing them to fill it unless the rule/percentage changes.
-    const inheritedBlankAdvance =
-      dispatchRule === "ADVANCE" &&
-      customer.dispatchRule === "ADVANCE" &&
-      (customer.advancePctDefault ?? "") === "" &&
-      advancePctDefault.trim() === "";
-    if (dispatchRule === "ADVANCE" && !inheritedBlankAdvance && !advancePctDefault.trim()) {
-      localErrors.advancePctDefault = "Advance % is required when rule is ADVANCE";
-    }
     if (creditDays.trim() !== "") {
       const parsedDays = Number(creditDays);
       if (!Number.isInteger(parsedDays) || parsedDays < 0) {
@@ -827,6 +834,7 @@ function CustomerEditDrawer({
       }
     }
     if (Object.keys(localErrors).length > 0) {
+      if (hasTermsFieldError(localErrors)) setTermsOpen(true);
       setFieldErrors(localErrors);
       return;
     }
@@ -869,6 +877,7 @@ function CustomerEditDrawer({
       onSaved();
     } catch (err) {
       const parsed = parseFieldErrors(err, CUSTOMER_FIELDS);
+      if (hasTermsFieldError(parsed.fieldErrors)) setTermsOpen(true);
       setFieldErrors(parsed.fieldErrors);
       setFormError(parsed.formError);
     } finally {
@@ -959,84 +968,92 @@ function CustomerEditDrawer({
           />
         </FormField>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Dispatch rule" htmlFor="customer-edit-rule" error={fieldErrors.dispatchRule}>
-          <select
-            id="customer-edit-rule"
-            value={dispatchRule}
-            onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
-            className={selectClass}
-          >
-            <option value="ADVANCE">ADVANCE</option>
-            <option value="FULL">FULL</option>
-            <option value="CREDIT">CREDIT</option>
-          </select>
-        </FormField>
-        {dispatchRule === "ADVANCE" ? (
+      <FormDisclosure
+        id="customer-edit-terms-panel"
+        title="Billing terms & notes"
+        hint="Dispatch rule, advance %, credit limit, credit days, notes and active status"
+        open={termsOpen}
+        onToggle={() => setTermsOpen((value) => !value)}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Dispatch rule" htmlFor="customer-edit-rule" error={fieldErrors.dispatchRule}>
+            <select
+              id="customer-edit-rule"
+              value={dispatchRule}
+              onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
+              className={selectClass}
+            >
+              <option value="ADVANCE">ADVANCE</option>
+              <option value="FULL">FULL</option>
+              <option value="CREDIT">CREDIT</option>
+            </select>
+          </FormField>
+          {dispatchRule === "ADVANCE" ? (
+            <FormField
+              label="Advance % default"
+              htmlFor="customer-edit-advance"
+              hint="Optional default advance % when rule is ADVANCE"
+              error={fieldErrors.advancePctDefault}
+            >
+              <input
+                id="customer-edit-advance"
+                type="text"
+                inputMode="decimal"
+                value={advancePctDefault}
+                onChange={(event) => setAdvancePctDefault(event.target.value)}
+                className={inputClass}
+                placeholder="e.g. 50"
+              />
+            </FormField>
+          ) : null}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
           <FormField
-            label="Advance % default"
-            htmlFor="customer-edit-advance"
-            hint="Required when rule is ADVANCE"
-            error={fieldErrors.advancePctDefault}
+            label="Credit limit (₹)"
+            htmlFor="customer-edit-credit-limit"
+            error={fieldErrors.creditLimit}
           >
             <input
-              id="customer-edit-advance"
+              id="customer-edit-credit-limit"
               type="text"
               inputMode="decimal"
-              value={advancePctDefault}
-              onChange={(event) => setAdvancePctDefault(event.target.value)}
+              value={creditLimit}
+              onChange={(event) => setCreditLimit(event.target.value)}
               className={inputClass}
-              placeholder="e.g. 50"
+              placeholder="e.g. 100000"
             />
           </FormField>
-        ) : null}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField
-          label="Credit limit (₹)"
-          htmlFor="customer-edit-credit-limit"
-          error={fieldErrors.creditLimit}
-        >
-          <input
-            id="customer-edit-credit-limit"
-            type="text"
-            inputMode="decimal"
-            value={creditLimit}
-            onChange={(event) => setCreditLimit(event.target.value)}
-            className={inputClass}
-            placeholder="e.g. 100000"
+          <FormField
+            label="Credit days"
+            htmlFor="customer-edit-credit-days"
+            error={fieldErrors.creditDays}
+          >
+            <input
+              id="customer-edit-credit-days"
+              type="number"
+              min={0}
+              step={1}
+              value={creditDays}
+              onChange={(event) => setCreditDays(event.target.value)}
+              className={inputClass}
+            />
+          </FormField>
+        </div>
+        <FormField label="Notes" htmlFor="customer-edit-notes" error={fieldErrors.notes}>
+          <textarea
+            id="customer-edit-notes"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            className={textareaClass}
           />
         </FormField>
-        <FormField
-          label="Credit days"
-          htmlFor="customer-edit-credit-days"
-          error={fieldErrors.creditDays}
-        >
-          <input
-            id="customer-edit-credit-days"
-            type="number"
-            min={0}
-            step={1}
-            value={creditDays}
-            onChange={(event) => setCreditDays(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-      </div>
-      <FormField label="Notes" htmlFor="customer-edit-notes" error={fieldErrors.notes}>
-        <textarea
-          id="customer-edit-notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          className={textareaClass}
+        <CheckboxField
+          label="Active customer"
+          checked={isActive}
+          onChange={setIsActive}
+          hint="Uncheck to make this customer inactive."
         />
-      </FormField>
-      <CheckboxField
-        label="Active customer"
-        checked={isActive}
-        onChange={setIsActive}
-        hint="Uncheck to make this customer inactive."
-      />
+      </FormDisclosure>
     </FormDrawer>
   );
 }

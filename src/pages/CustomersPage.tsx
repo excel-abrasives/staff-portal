@@ -22,6 +22,7 @@ import type {
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { DataTable, type Column } from "../components/DataTable";
+import { FormDisclosure } from "../components/Disclosure";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
 import {
@@ -35,6 +36,18 @@ import { PlusIcon, SearchIcon, UploadIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
+
+const TERMS_FIELDS = [
+  "dispatchRule",
+  "advancePctDefault",
+  "creditLimit",
+  "creditDays",
+  "notes",
+];
+
+function hasTermsFieldError(errors: Record<string, string>): boolean {
+  return TERMS_FIELDS.some((key) => Boolean(errors[key]));
+}
 
 const ACTIVE_FILTERS: { value: "" | "true" | "false"; label: string }[] = [
   { value: "", label: "All" },
@@ -72,6 +85,7 @@ export function CustomersPage() {
   const { hasPermission } = useAuth();
   const canAssign = hasPermission("customers.assign");
   const canImport = hasPermission("data.import");
+  const canWrite = hasPermission("sales.work");
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
@@ -79,7 +93,7 @@ export function CustomersPage() {
   const [ownerFilter, setOwnerFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const newParam = searchParams.get("new") === "1";
-  const drawerOpen = createOpen || newParam;
+  const drawerOpen = canWrite && (createOpen || newParam);
 
   const executivesQuery = useQuery({
     queryKey: ["assignable-executives"],
@@ -183,20 +197,27 @@ export function CustomersPage() {
         title="Customers"
         subtitle="Customers within your scope. Click a row to view the ledger, PIs and visits."
         actions={
-          <>
-            {canImport ? (
-              <Button
-                variant="secondary"
-                icon={<UploadIcon className="h-4 w-4 shrink-0" />}
-                onClick={() => navigate("/customers/import")}
-              >
-                Import
-              </Button>
-            ) : null}
-            <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setCreateOpen(true)}>
-              New customer
-            </Button>
-          </>
+          canImport || canWrite ? (
+            <>
+              {canImport ? (
+                <Button
+                  variant="secondary"
+                  icon={<UploadIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => navigate("/customers/import")}
+                >
+                  Import
+                </Button>
+              ) : null}
+              {canWrite ? (
+                <Button
+                  icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+                  onClick={() => setCreateOpen(true)}
+                >
+                  New customer
+                </Button>
+              ) : null}
+            </>
+          ) : undefined
         }
       />
 
@@ -298,7 +319,9 @@ export function CustomersPage() {
                 message={
                   hasFilters
                     ? "Try another search, status or owner filter."
-                    : "Create a customer to start raising PIs and tracking their ledger."
+                    : canWrite
+                      ? "Create a customer to start raising PIs and tracking their ledger."
+                      : "Customers shared with you will appear here."
                 }
                 action={
                   hasFilters ? (
@@ -313,7 +336,7 @@ export function CustomersPage() {
                     >
                       Clear filters
                     </Button>
-                  ) : (
+                  ) : canWrite ? (
                     <Button
                       size="sm"
                       icon={<PlusIcon className="h-4 w-4 shrink-0" />}
@@ -321,7 +344,7 @@ export function CustomersPage() {
                     >
                       New customer
                     </Button>
-                  )
+                  ) : undefined
                 }
               />
             }
@@ -399,6 +422,7 @@ function CustomerCreateDrawer({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   const executivesQuery = useQuery({
     queryKey: ["assignable-executives"],
@@ -417,9 +441,6 @@ function CustomerCreateDrawer({
     if (!name.trim()) localErrors.name = "Name is required";
     if (!mobile.trim()) localErrors.mobile = "Mobile is required";
     if (!billingAddress.trim()) localErrors.billingAddress = "Billing address is required";
-    if (dispatchRule === "ADVANCE" && !advancePctDefault.trim()) {
-      localErrors.advancePctDefault = "Advance % is required when rule is ADVANCE";
-    }
     if (creditDays.trim() !== "") {
       const parsedDays = Number(creditDays);
       if (!Number.isInteger(parsedDays) || parsedDays < 0) {
@@ -427,6 +448,7 @@ function CustomerCreateDrawer({
       }
     }
     if (Object.keys(localErrors).length > 0) {
+      if (hasTermsFieldError(localErrors)) setTermsOpen(true);
       setFieldErrors(localErrors);
       return;
     }
@@ -457,6 +479,7 @@ function CustomerCreateDrawer({
       onCreated(created);
     } catch (err) {
       const parsed = parseFieldErrors(err, CUSTOMER_FIELDS);
+      if (hasTermsFieldError(parsed.fieldErrors)) setTermsOpen(true);
       setFieldErrors(parsed.fieldErrors);
       setFormError(parsed.formError);
     } finally {
@@ -580,70 +603,78 @@ function CustomerCreateDrawer({
           ) : null}
         </div>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Dispatch rule" htmlFor="customer-rule" error={fieldErrors.dispatchRule}>
-          <select
-            id="customer-rule"
-            value={dispatchRule}
-            onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
-            className={selectClass}
-          >
-            <option value="ADVANCE">ADVANCE</option>
-            <option value="FULL">FULL</option>
-            <option value="CREDIT">CREDIT</option>
-          </select>
-        </FormField>
-        {dispatchRule === "ADVANCE" ? (
-          <FormField
-            label="Advance % default"
-            htmlFor="customer-advance"
-            hint="Required when rule is ADVANCE"
-            error={fieldErrors.advancePctDefault}
-          >
+      <FormDisclosure
+        id="customer-terms-panel"
+        title="Billing terms & notes"
+        hint="Dispatch rule, advance %, credit limit, credit days and notes"
+        open={termsOpen}
+        onToggle={() => setTermsOpen((value) => !value)}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Dispatch rule" htmlFor="customer-rule" error={fieldErrors.dispatchRule}>
+            <select
+              id="customer-rule"
+              value={dispatchRule}
+              onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
+              className={selectClass}
+            >
+              <option value="ADVANCE">ADVANCE</option>
+              <option value="FULL">FULL</option>
+              <option value="CREDIT">CREDIT</option>
+            </select>
+          </FormField>
+          {dispatchRule === "ADVANCE" ? (
+            <FormField
+              label="Advance % default"
+              htmlFor="customer-advance"
+              hint="Optional default advance % when rule is ADVANCE"
+              error={fieldErrors.advancePctDefault}
+            >
+              <input
+                id="customer-advance"
+                type="text"
+                inputMode="decimal"
+                value={advancePctDefault}
+                onChange={(event) => setAdvancePctDefault(event.target.value)}
+                className={inputClass}
+                placeholder="e.g. 50"
+              />
+            </FormField>
+          ) : null}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Credit limit (₹)" htmlFor="customer-credit-limit" error={fieldErrors.creditLimit}>
             <input
-              id="customer-advance"
+              id="customer-credit-limit"
               type="text"
               inputMode="decimal"
-              value={advancePctDefault}
-              onChange={(event) => setAdvancePctDefault(event.target.value)}
+              value={creditLimit}
+              onChange={(event) => setCreditLimit(event.target.value)}
               className={inputClass}
-              placeholder="e.g. 50"
+              placeholder="e.g. 100000"
             />
           </FormField>
-        ) : null}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Credit limit (₹)" htmlFor="customer-credit-limit" error={fieldErrors.creditLimit}>
-          <input
-            id="customer-credit-limit"
-            type="text"
-            inputMode="decimal"
-            value={creditLimit}
-            onChange={(event) => setCreditLimit(event.target.value)}
-            className={inputClass}
-            placeholder="e.g. 100000"
+          <FormField label="Credit days" htmlFor="customer-credit-days" error={fieldErrors.creditDays}>
+            <input
+              id="customer-credit-days"
+              type="number"
+              min={0}
+              step={1}
+              value={creditDays}
+              onChange={(event) => setCreditDays(event.target.value)}
+              className={inputClass}
+            />
+          </FormField>
+        </div>
+        <FormField label="Notes" htmlFor="customer-notes" error={fieldErrors.notes}>
+          <textarea
+            id="customer-notes"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            className={textareaClass}
           />
         </FormField>
-        <FormField label="Credit days" htmlFor="customer-credit-days" error={fieldErrors.creditDays}>
-          <input
-            id="customer-credit-days"
-            type="number"
-            min={0}
-            step={1}
-            value={creditDays}
-            onChange={(event) => setCreditDays(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-      </div>
-      <FormField label="Notes" htmlFor="customer-notes" error={fieldErrors.notes}>
-        <textarea
-          id="customer-notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          className={textareaClass}
-        />
-      </FormField>
+      </FormDisclosure>
     </FormDrawer>
   );
 }
