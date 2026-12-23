@@ -96,6 +96,7 @@ function pageTitle(pathname: string): string {
   if (pathname === "/pages") return "Pages";
   if (pathname === "/redirects") return "Redirects";
   if (pathname === "/customers") return "Customers";
+  if (pathname === "/customers/import") return "Customer import";
   if (pathname.startsWith("/customers/")) return "Customer";
   if (pathname === "/proformas") return "PIs";
   if (pathname === "/proformas/new") return "New PI";

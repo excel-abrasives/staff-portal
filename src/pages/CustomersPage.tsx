@@ -31,7 +31,7 @@ import {
   selectClass,
   textareaClass,
 } from "../components/FormField";
-import { PlusIcon, SearchIcon } from "../components/Icons";
+import { PlusIcon, SearchIcon, UploadIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -49,6 +49,7 @@ const CUSTOMER_FIELDS = new Set([
   "email",
   "billingAddress",
   "gstin",
+  "pan",
   "stateCode",
   "dispatchRule",
   "advancePctDefault",
@@ -70,6 +71,7 @@ export function CustomersPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
   const canAssign = hasPermission("customers.assign");
+  const canImport = hasPermission("data.import");
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
@@ -181,9 +183,20 @@ export function CustomersPage() {
         title="Customers"
         subtitle="Customers within your scope. Click a row to view the ledger, PIs and visits."
         actions={
-          <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setCreateOpen(true)}>
-            New customer
-          </Button>
+          <>
+            {canImport ? (
+              <Button
+                variant="secondary"
+                icon={<UploadIcon className="h-4 w-4 shrink-0" />}
+                onClick={() => navigate("/customers/import")}
+              >
+                Import
+              </Button>
+            ) : null}
+            <Button icon={<PlusIcon className="h-4 w-4 shrink-0" />} onClick={() => setCreateOpen(true)}>
+              New customer
+            </Button>
+          </>
         }
       />
 
@@ -376,6 +389,7 @@ function CustomerCreateDrawer({
   const [email, setEmail] = useState("");
   const [billingAddress, setBillingAddress] = useState("");
   const [gstin, setGstin] = useState("");
+  const [pan, setPan] = useState("");
   const [stateCode, setStateCode] = useState("");
   const [ownerId, setOwnerId] = useState("");
   const [dispatchRule, setDispatchRule] = useState<DispatchRule>("ADVANCE");
@@ -425,6 +439,7 @@ function CustomerCreateDrawer({
       email: nullIfBlank(email),
       billingAddress: billingAddress.trim(),
       gstin: nullIfBlank(gstin),
+      pan: nullIfBlank(pan),
       stateCode: nullIfBlank(stateCode),
       dispatchRule,
       advancePctDefault: dispatchRule === "ADVANCE" ? decimalOrNull(advancePctDefault) : null,
@@ -517,6 +532,15 @@ function CustomerCreateDrawer({
             id="customer-gstin"
             value={gstin}
             onChange={(event) => setGstin(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+        <FormField label="PAN" htmlFor="customer-pan" error={fieldErrors.pan}>
+          <input
+            id="customer-pan"
+            value={pan}
+            maxLength={20}
+            onChange={(event) => setPan(event.target.value)}
             className={inputClass}
           />
         </FormField>

@@ -217,12 +217,31 @@ function errorFromEnvelope(
  * Parses the JSON error envelope on failure and triggers the global 401 handler.
  */
 export async function apiDownload(path: string, filename: string, signal?: AbortSignal): Promise<void> {
+  return downloadFile(path, filename, "text/csv", signal);
+}
+
+/** Download a binary attachment (e.g. the .xlsx import template) with a custom Accept header. */
+export async function apiDownloadFile(
+  path: string,
+  filename: string,
+  accept: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  return downloadFile(path, filename, accept, signal);
+}
+
+async function downloadFile(
+  path: string,
+  filename: string,
+  accept: string,
+  signal?: AbortSignal,
+): Promise<void> {
   const requestSignal = createRequestSignal(signal);
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       credentials: "include",
-      headers: { Accept: "text/csv" },
+      headers: { Accept: accept },
       signal: requestSignal.signal,
     });
   } catch (err) {

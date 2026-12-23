@@ -8,6 +8,7 @@ import { NotFoundPage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
+import { CustomersImportPage } from "./pages/CustomersImportPage";
 import { ProformasPage } from "./pages/ProformasPage";
 import { ProformaEditorPage } from "./pages/ProformaEditorPage";
 import { ProformaDetailPage } from "./pages/ProformaDetailPage";
@@ -39,6 +40,14 @@ export default function App() {
               <Route element={<AppShell />}>
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/customers" element={<CustomersPage />} />
+                <Route
+                  path="/customers/import"
+                  element={
+                    <RequirePermission permission="data.import">
+                      <CustomersImportPage />
+                    </RequirePermission>
+                  }
+                />
                 <Route path="/customers/:id" element={<CustomerDetailPage />} />
                 <Route path="/proformas" element={<ProformasPage />} />
                 <Route path="/proformas/new" element={<ProformaEditorPage />} />

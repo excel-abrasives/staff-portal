@@ -255,6 +255,7 @@ export interface Customer {
   email: string | null;
   billingAddress: string;
   gstin: string | null;
+  pan: string | null;
   stateCode: string | null;
   dispatchRule: DispatchRule;
   advancePctDefault: string | null;
@@ -275,6 +276,7 @@ export interface CustomerCreateInput {
   email?: string | null;
   billingAddress: string;
   gstin?: string | null;
+  pan?: string | null;
   stateCode?: string | null;
   dispatchRule?: DispatchRule;
   advancePctDefault?: string | null;
@@ -291,6 +293,7 @@ export interface CustomerUpdateInput {
   email?: string | null;
   billingAddress?: string;
   gstin?: string | null;
+  pan?: string | null;
   stateCode?: string | null;
   dispatchRule?: DispatchRule;
   advancePctDefault?: string | null;
@@ -305,6 +308,37 @@ export interface CustomerDuplicate {
   id: string;
   name: string;
   mobile: string;
+}
+
+export type CustomerImportRowStatus = "CREATE" | "UPDATE" | "ERROR";
+
+export interface CustomerImportRow {
+  row: number;
+  status: CustomerImportRowStatus;
+  name: string;
+  mobile: string;
+  email: string | null;
+  gstin: string | null;
+  pan: string | null;
+  billingAddress: string | null;
+  existingCustomerId?: string;
+  errors: Record<string, string>;
+}
+
+export interface CustomerImportPreview {
+  totalRows: number;
+  createCount: number;
+  updateCount: number;
+  errorCount: number;
+  rows: CustomerImportRow[];
+}
+
+export interface CustomerImportCommitResult {
+  totalRows: number;
+  created: number;
+  updated: number;
+  failed: number;
+  errors: { row: number; messages: string[] }[];
 }
 
 export type CustomerCreateResult = Customer & {

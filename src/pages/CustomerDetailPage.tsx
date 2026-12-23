@@ -53,6 +53,7 @@ const CUSTOMER_FIELDS = new Set([
   "email",
   "billingAddress",
   "gstin",
+  "pan",
   "stateCode",
   "dispatchRule",
   "advancePctDefault",
@@ -368,6 +369,10 @@ export function CustomerDetailPage() {
               <div>
                 <dt className={detailLabel}>GSTIN</dt>
                 <dd className="mt-1 font-mono text-xs text-ink">{customer.gstin || "—"}</dd>
+              </div>
+              <div>
+                <dt className={detailLabel}>PAN</dt>
+                <dd className="mt-1 font-mono text-xs text-ink">{customer.pan || "—"}</dd>
               </div>
               <div>
                 <dt className={detailLabel}>State code</dt>
@@ -783,6 +788,7 @@ function CustomerEditDrawer({
   const [email, setEmail] = useState(customer.email ?? "");
   const [billingAddress, setBillingAddress] = useState(customer.billingAddress);
   const [gstin, setGstin] = useState(customer.gstin ?? "");
+  const [pan, setPan] = useState(customer.pan ?? "");
   const [stateCode, setStateCode] = useState(customer.stateCode ?? "");
   const [dispatchRule, setDispatchRule] = useState<DispatchRule>(customer.dispatchRule);
   const [advancePctDefault, setAdvancePctDefault] = useState(customer.advancePctDefault ?? "");
@@ -809,7 +815,14 @@ function CustomerEditDrawer({
     if (!trimmedName) localErrors.name = "Name is required";
     if (!trimmedMobile) localErrors.mobile = "Mobile is required";
     if (!trimmedAddress) localErrors.billingAddress = "Billing address is required";
-    if (dispatchRule === "ADVANCE" && !advancePctDefault.trim()) {
+    // Imported customers can have ADVANCE with no default advance %; allow editing
+    // other fields without forcing them to fill it unless the rule/percentage changes.
+    const inheritedBlankAdvance =
+      dispatchRule === "ADVANCE" &&
+      customer.dispatchRule === "ADVANCE" &&
+      (customer.advancePctDefault ?? "") === "" &&
+      advancePctDefault.trim() === "";
+    if (dispatchRule === "ADVANCE" && !inheritedBlankAdvance && !advancePctDefault.trim()) {
       localErrors.advancePctDefault = "Advance % is required when rule is ADVANCE";
     }
     if (creditDays.trim() !== "") {
@@ -833,6 +846,8 @@ function CustomerEditDrawer({
     if (trimmedAddress !== customer.billingAddress) payload.billingAddress = trimmedAddress;
     const nextGstin = nullIfBlank(gstin);
     if (nextGstin !== (customer.gstin ?? null)) payload.gstin = nextGstin;
+    const nextPan = nullIfBlank(pan);
+    if (nextPan !== (customer.pan ?? null)) payload.pan = nextPan;
     const nextState = nullIfBlank(stateCode);
     if (nextState !== (customer.stateCode ?? null)) payload.stateCode = nextState;
     if (dispatchRule !== customer.dispatchRule) payload.dispatchRule = dispatchRule;
@@ -938,6 +953,15 @@ function CustomerEditDrawer({
             id="customer-edit-gstin"
             value={gstin}
             onChange={(event) => setGstin(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
+        <FormField label="PAN" htmlFor="customer-edit-pan" error={fieldErrors.pan}>
+          <input
+            id="customer-edit-pan"
+            value={pan}
+            maxLength={20}
+            onChange={(event) => setPan(event.target.value)}
             className={inputClass}
           />
         </FormField>
