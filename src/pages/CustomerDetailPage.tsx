@@ -375,10 +375,6 @@ export function CustomerDetailPage() {
                 <dd className="mt-1 font-mono text-xs text-ink">{customer.pan || "—"}</dd>
               </div>
               <div>
-                <dt className={detailLabel}>State code</dt>
-                <dd className="mt-1 font-mono text-xs text-ink">{customer.stateCode || "—"}</dd>
-              </div>
-              <div>
                 <dt className={detailLabel}>Advance % default</dt>
                 <dd className="mt-1 font-mono text-xs text-ink tabular-nums">
                   {formatPercent(customer.advancePctDefault)}
@@ -789,7 +785,6 @@ function CustomerEditDrawer({
   const [billingAddress, setBillingAddress] = useState(customer.billingAddress);
   const [gstin, setGstin] = useState(customer.gstin ?? "");
   const [pan, setPan] = useState(customer.pan ?? "");
-  const [stateCode, setStateCode] = useState(customer.stateCode ?? "");
   const [dispatchRule, setDispatchRule] = useState<DispatchRule>(customer.dispatchRule);
   const [advancePctDefault, setAdvancePctDefault] = useState(customer.advancePctDefault ?? "");
   const [creditLimit, setCreditLimit] = useState(customer.creditLimit ?? "");
@@ -848,8 +843,6 @@ function CustomerEditDrawer({
     if (nextGstin !== (customer.gstin ?? null)) payload.gstin = nextGstin;
     const nextPan = nullIfBlank(pan);
     if (nextPan !== (customer.pan ?? null)) payload.pan = nextPan;
-    const nextState = nullIfBlank(stateCode);
-    if (nextState !== (customer.stateCode ?? null)) payload.stateCode = nextState;
     if (dispatchRule !== customer.dispatchRule) payload.dispatchRule = dispatchRule;
     const nextAdvance = dispatchRule === "ADVANCE" ? decimalOrNull(advancePctDefault) : null;
     if (nextAdvance !== (customer.advancePctDefault ?? null)) {
@@ -962,14 +955,6 @@ function CustomerEditDrawer({
             value={pan}
             maxLength={20}
             onChange={(event) => setPan(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="State code" htmlFor="customer-edit-state" error={fieldErrors.stateCode}>
-          <input
-            id="customer-edit-state"
-            value={stateCode}
-            onChange={(event) => setStateCode(event.target.value)}
             className={inputClass}
           />
         </FormField>

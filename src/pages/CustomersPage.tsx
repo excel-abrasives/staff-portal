@@ -390,7 +390,6 @@ function CustomerCreateDrawer({
   const [billingAddress, setBillingAddress] = useState("");
   const [gstin, setGstin] = useState("");
   const [pan, setPan] = useState("");
-  const [stateCode, setStateCode] = useState("");
   const [ownerId, setOwnerId] = useState("");
   const [dispatchRule, setDispatchRule] = useState<DispatchRule>("ADVANCE");
   const [advancePctDefault, setAdvancePctDefault] = useState("");
@@ -440,7 +439,6 @@ function CustomerCreateDrawer({
       billingAddress: billingAddress.trim(),
       gstin: nullIfBlank(gstin),
       pan: nullIfBlank(pan),
-      stateCode: nullIfBlank(stateCode),
       dispatchRule,
       advancePctDefault: dispatchRule === "ADVANCE" ? decimalOrNull(advancePctDefault) : null,
       creditLimit: decimalOrNull(creditLimit),
@@ -541,14 +539,6 @@ function CustomerCreateDrawer({
             value={pan}
             maxLength={20}
             onChange={(event) => setPan(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="State code" htmlFor="customer-state" error={fieldErrors.stateCode}>
-          <input
-            id="customer-state"
-            value={stateCode}
-            onChange={(event) => setStateCode(event.target.value)}
             className={inputClass}
           />
         </FormField>
