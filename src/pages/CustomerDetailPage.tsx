@@ -8,7 +8,10 @@ import {
   isApiErrorStatus,
   parseFieldErrors,
 } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { fetchAssignableExecutives } from "../lib/customers";
 import { formatIST, nullIfBlank } from "../lib/format";
+import { invalidateCustomerRelated } from "../lib/invalidate";
 import { decimalOrNull, formatINR, formatPercent, isZeroDecimal } from "../lib/money";
 import type {
   Customer,
@@ -57,6 +60,7 @@ const CUSTOMER_FIELDS = new Set([
   "creditDays",
   "notes",
   "isActive",
+  "ownerId",
 ]);
 
 const ledgerDateFormatter = new Intl.DateTimeFormat("en-IN", {
@@ -83,7 +87,10 @@ export function CustomerDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { hasPermission } = useAuth();
+  const canAssign = hasPermission("customers.assign");
   const [editOpen, setEditOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
 
   const locationState = location.state as CustomerLocationState | null;
   const duplicates = locationState?.duplicates?.length ? locationState.duplicates : [];
@@ -340,6 +347,25 @@ export function CustomerDetailPage() {
                 </dd>
               </div>
               <div>
+                <dt className={detailLabel}>Assigned executive</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                  {customer.owner ? (
+                    <span className="text-ink">{customer.owner.name}</span>
+                  ) : (
+                    <span className="text-muted">Unassigned</span>
+                  )}
+                  {canAssign ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setAssignOpen(true)}
+                    >
+                      {customer.owner ? "Reassign" : "Assign"}
+                    </Button>
+                  ) : null}
+                </dd>
+              </div>
+              <div>
                 <dt className={detailLabel}>GSTIN</dt>
                 <dd className="mt-1 font-mono text-xs text-ink">{customer.gstin || "—"}</dd>
               </div>
@@ -573,6 +599,18 @@ export function CustomerDetailPage() {
               }}
             />
           ) : null}
+
+          {canAssign && assignOpen ? (
+            <CustomerOwnerDrawer
+              customer={customer}
+              onClose={() => setAssignOpen(false)}
+              onSaved={() => {
+                setAssignOpen(false);
+                invalidateCustomerRelated(queryClient, id);
+                void queryClient.invalidateQueries({ queryKey: ["visits"] });
+              }}
+            />
+          ) : null}
         </>
       )}
     </div>
@@ -630,6 +668,102 @@ function LedgerSummaryCards({ customer }: { customer: CustomerDetail }) {
         </GlassCard>
       ))}
     </div>
+  );
+}
+
+function CustomerOwnerDrawer({
+  customer,
+  onClose,
+  onSaved,
+}: {
+  customer: Customer;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [ownerId, setOwnerId] = useState(customer.owner?.id ?? "");
+  const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const executivesQuery = useQuery({
+    queryKey: ["assignable-executives"],
+    queryFn: ({ signal }) => fetchAssignableExecutives(signal),
+    staleTime: 60_000,
+  });
+  const executives = executivesQuery.data ?? [];
+  const currentOwnerMissing =
+    customer.owner !== null && !executives.some((executive) => executive.id === customer.owner?.id);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setFieldErrors({});
+    setFormError(null);
+    setSaving(true);
+    try {
+      await apiPatch<Customer>(`/customers/${customer.id}`, {
+        ownerId: ownerId === "" ? null : ownerId,
+      });
+      toast.show(ownerId === "" ? "Customer unassigned" : "Customer owner updated");
+      onSaved();
+    } catch (err) {
+      const parsed = parseFieldErrors(err, CUSTOMER_FIELDS);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.formError);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const currentOwnerLabel = customer.owner?.name ?? "";
+
+  return (
+    <FormDrawer
+      title={customer.owner ? "Reassign executive" : "Assign executive"}
+      onClose={onClose}
+      formId="customer-owner-form"
+      onSubmit={handleSubmit}
+      saving={saving}
+      formError={formError}
+      submitLabel="Save owner"
+      submitIcon={<SaveIcon className="h-4 w-4 shrink-0" />}
+    >
+      {executivesQuery.isError ? (
+        <ErrorBanner
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void executivesQuery.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          Couldn&apos;t load sales executives — {apiErrorMessage(executivesQuery.error)}
+        </ErrorBanner>
+      ) : null}
+      <FormField
+        label="Assigned executive"
+        htmlFor="customer-owner-select"
+        hint="Only active sales executives can own a customer. Reassignment changes which staff can see this customer's records."
+        error={fieldErrors.ownerId}
+      >
+        <select
+          id="customer-owner-select"
+          value={ownerId}
+          onChange={(event) => setOwnerId(event.target.value)}
+          disabled={saving || executivesQuery.isLoading}
+          className={selectClass}
+        >
+          <option value="">Unassigned</option>
+          {currentOwnerMissing ? (
+            <option value={customer.owner?.id ?? ""}>{currentOwnerLabel}</option>
+          ) : null}
+          {executives.map((executive) => (
+            <option key={executive.id} value={executive.id}>
+              {executive.name}
+            </option>
+          ))}
+        </select>
+      </FormField>
+    </FormDrawer>
   );
 }
 

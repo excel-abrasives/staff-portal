@@ -244,6 +244,7 @@ export interface CustomerListItem {
   advancePctDefault: string | null;
   isActive: boolean;
   createdAt: string;
+  owner: { id: string; name: string } | null;
 }
 
 export interface Customer {
@@ -261,6 +262,7 @@ export interface Customer {
   creditDays: number | null;
   notes: string | null;
   isActive: boolean;
+  owner: { id: string; name: string } | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -279,6 +281,7 @@ export interface CustomerCreateInput {
   creditLimit?: string | null;
   creditDays?: number | null;
   notes?: string | null;
+  ownerId?: string | null;
 }
 
 export interface CustomerUpdateInput {
@@ -295,6 +298,7 @@ export interface CustomerUpdateInput {
   creditDays?: number | null;
   notes?: string | null;
   isActive?: boolean;
+  ownerId?: string | null;
 }
 
 export interface CustomerDuplicate {

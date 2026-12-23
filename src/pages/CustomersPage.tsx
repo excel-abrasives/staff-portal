@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   apiErrorMessage,
   apiGet,
   apiPost,
   parseFieldErrors,
 } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { fetchAssignableExecutives } from "../lib/customers";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import { decimalOrNull, formatPercent } from "../lib/money";
@@ -54,6 +56,7 @@ const CUSTOMER_FIELDS = new Set([
   "creditDays",
   "notes",
   "isActive",
+  "ownerId",
 ]);
 
 function newIdempotencyKey(): string {
@@ -65,13 +68,24 @@ function newIdempotencyKey(): string {
 
 export function CustomersPage() {
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const canAssign = hasPermission("customers.assign");
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [activeFilter, setActiveFilter] = useState<"" | "true" | "false">("");
+  const [ownerFilter, setOwnerFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const newParam = searchParams.get("new") === "1";
   const drawerOpen = createOpen || newParam;
+
+  const executivesQuery = useQuery({
+    queryKey: ["assignable-executives"],
+    queryFn: ({ signal }) => fetchAssignableExecutives(signal),
+    enabled: canAssign,
+    staleTime: 60_000,
+  });
+  const executives = executivesQuery.data ?? [];
 
   const closeCreate = () => {
     setCreateOpen(false);
@@ -83,11 +97,12 @@ export function CustomersPage() {
   };
 
   const query = useInfiniteQuery({
-    queryKey: ["customers", { q: debouncedSearch, active: activeFilter }],
+    queryKey: ["customers", { q: debouncedSearch, active: activeFilter, ownerId: ownerFilter }],
     queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: "20" });
       if (debouncedSearch) params.set("q", debouncedSearch);
       if (activeFilter) params.set("active", activeFilter);
+      if (canAssign && ownerFilter) params.set("ownerId", ownerFilter);
       if (pageParam) params.set("cursor", pageParam);
       return apiGet<Paged<CustomerListItem>>(`/customers?${params.toString()}`, signal);
     },
@@ -96,7 +111,8 @@ export function CustomersPage() {
   });
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const hasFilters = debouncedSearch !== "" || activeFilter !== "";
+  const hasFilters =
+    debouncedSearch !== "" || activeFilter !== "" || (canAssign && ownerFilter !== "");
 
   const columns: Column<CustomerListItem>[] = [
     {
@@ -108,6 +124,16 @@ export function CustomersPage() {
       key: "contactPerson",
       header: "Contact person",
       cell: (customer) => <span className="text-sm text-ink">{customer.contactPerson || "—"}</span>,
+    },
+    {
+      key: "owner",
+      header: "Owner",
+      cell: (customer) =>
+        customer.owner ? (
+          <span className="text-sm whitespace-nowrap text-ink">{customer.owner.name}</span>
+        ) : (
+          <span className="text-sm text-muted">Unassigned</span>
+        ),
     },
     {
       key: "mobile",
@@ -199,6 +225,33 @@ export function CustomersPage() {
             );
           })}
         </div>
+        {canAssign ? (
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <label htmlFor="customers-owner-filter" className="sr-only">
+              Filter customers by owner
+            </label>
+            <select
+              id="customers-owner-filter"
+              value={ownerFilter}
+              onChange={(event) => setOwnerFilter(event.target.value)}
+              disabled={executivesQuery.isLoading}
+              title={executivesQuery.isLoading ? "Loading sales executives…" : undefined}
+              className={`${selectClass} sm:w-56`}
+            >
+              <option value="">{executivesQuery.isLoading ? "Loading owners…" : "All owners"}</option>
+              {executives.map((executive) => (
+                <option key={executive.id} value={executive.id}>
+                  {executive.name}
+                </option>
+              ))}
+            </select>
+            {executivesQuery.isError ? (
+              <Button variant="secondary" size="sm" onClick={() => void executivesQuery.refetch()}>
+                Retry owners
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {!query.isLoading && !query.isError ? (
           <p className="font-mono text-[11px] text-muted">
             Showing <span className="tabular-nums">{items.length}</span> customer
@@ -225,13 +278,13 @@ export function CustomersPage() {
             caption="Customers"
             rowLabel={(customer) => `View customer ${customer.name}`}
             onRowClick={(customer) => navigate(`/customers/${customer.id}`)}
-            minWidthClass="min-w-[840px]"
+            minWidthClass="min-w-[940px]"
             empty={
               <EmptyState
                 title={hasFilters ? "No matching customers" : "No customers yet"}
                 message={
                   hasFilters
-                    ? "Try another search or status filter."
+                    ? "Try another search, status or owner filter."
                     : "Create a customer to start raising PIs and tracking their ledger."
                 }
                 action={
@@ -242,6 +295,7 @@ export function CustomersPage() {
                       onClick={() => {
                         setSearch("");
                         setActiveFilter("");
+                        setOwnerFilter("");
                       }}
                     >
                       Clear filters
@@ -313,6 +367,8 @@ function CustomerCreateDrawer({
 }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { hasPermission } = useAuth();
+  const canAssign = hasPermission("customers.assign");
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [name, setName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
@@ -321,6 +377,7 @@ function CustomerCreateDrawer({
   const [billingAddress, setBillingAddress] = useState("");
   const [gstin, setGstin] = useState("");
   const [stateCode, setStateCode] = useState("");
+  const [ownerId, setOwnerId] = useState("");
   const [dispatchRule, setDispatchRule] = useState<DispatchRule>("ADVANCE");
   const [advancePctDefault, setAdvancePctDefault] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
@@ -329,6 +386,14 @@ function CustomerCreateDrawer({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  const executivesQuery = useQuery({
+    queryKey: ["assignable-executives"],
+    queryFn: ({ signal }) => fetchAssignableExecutives(signal),
+    enabled: canAssign,
+    staleTime: 60_000,
+  });
+  const executives = executivesQuery.data ?? [];
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -366,6 +431,7 @@ function CustomerCreateDrawer({
       creditLimit: decimalOrNull(creditLimit),
       creditDays: creditDays.trim() === "" ? null : Number(creditDays),
       notes: nullIfBlank(notes),
+      ...(canAssign ? { ownerId: ownerId === "" ? null : ownerId } : {}),
     };
 
     setSaving(true);
@@ -463,6 +529,43 @@ function CustomerCreateDrawer({
           />
         </FormField>
       </div>
+      {canAssign ? (
+        <div>
+          <FormField
+            label="Assigned executive"
+            htmlFor="customer-owner"
+            hint="Leave unassigned or bind the customer to an active sales executive."
+            error={fieldErrors.ownerId}
+          >
+            <select
+              id="customer-owner"
+              value={ownerId}
+              onChange={(event) => setOwnerId(event.target.value)}
+              disabled={saving || executivesQuery.isLoading}
+              className={selectClass}
+            >
+              <option value="">Unassigned</option>
+              {executives.map((executive) => (
+                <option key={executive.id} value={executive.id}>
+                  {executive.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          {executivesQuery.isError ? (
+            <p className="mt-1 text-xs text-danger">
+              Couldn&apos;t load sales executives.{" "}
+              <button
+                type="button"
+                onClick={() => void executivesQuery.refetch()}
+                className="cursor-pointer underline"
+              >
+                Retry
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Dispatch rule" htmlFor="customer-rule" error={fieldErrors.dispatchRule}>
           <select

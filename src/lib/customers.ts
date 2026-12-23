@@ -16,6 +16,19 @@ export async function fetchAllCustomers(signal?: AbortSignal): Promise<CustomerL
   return items;
 }
 
+export interface AssignableExecutive {
+  id: string;
+  name: string;
+}
+
+/** Active SALES_EXEC users assignable as a customer owner (needs `customers.assign`). */
+export async function fetchAssignableExecutives(
+  signal?: AbortSignal,
+): Promise<AssignableExecutive[]> {
+  const res = await apiGet<{ items: AssignableExecutive[] }>("/customers/assignable-executives", signal);
+  return res.items;
+}
+
 export function customerOptionLabel(customer: CustomerListItem): string {
   return `${customer.name} — ${customer.mobile}`;
 }

@@ -1,4 +1,4 @@
-/** The 9 permission flags from docs/api-contract.md#permission-flags. */
+/** The 10 permission flags from docs/api-contract.md#permission-flags. */
 export const ALL_PERMISSIONS = [
   "products.manage",
   "enquiries.manage",
@@ -9,6 +9,7 @@ export const ALL_PERMISSIONS = [
   "reports.export",
   "proformas.view_all",
   "visits.view_all",
+  "customers.assign",
 ] as const;
 
 export const PERMISSION_LABELS: Record<string, string> = {
@@ -21,6 +22,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "reports.export": "Export reports & view audit log",
   "proformas.view_all": "View all proformas & customers",
   "visits.view_all": "View all field visits",
+  "customers.assign": "Assign or reassign customers to sales executives",
 };
 
 export const ROLES = ["ADMIN", "EDITOR", "SALES_EXEC", "DISPATCH", "MANAGER"] as const;
