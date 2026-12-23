@@ -27,7 +27,7 @@ import {
   selectClass,
   textareaClass,
 } from "../components/FormField";
-import { EyeIcon, HashIcon, ImageIcon, LinkIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
+import { EyeIcon, HashIcon, ImageIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
 import { PublicSitePreview } from "../components/PublicSitePreview";
@@ -169,7 +169,6 @@ function ProductEditor({
   const chrome = usePreviewChrome();
 
   const [name, setName] = useState(product?.name ?? "");
-  const [slug, setSlug] = useState(product?.slug ?? "");
   const [categoryId, setCategoryId] = useState(product?.category.id ?? categories[0]?.id ?? "");
   const [tagline, setTagline] = useState(product?.tagline ?? "");
   const [summary, setSummary] = useState(product?.summary ?? "");
@@ -230,7 +229,6 @@ function ProductEditor({
     onSuccess: () => navigate("/products", { replace: true }),
   });
 
-  const slugChanged = product !== null && slug.trim() !== product.slug;
   const noCategories = categories.length === 0;
 
   const handleSubmit = async (event: FormEvent) => {
@@ -253,8 +251,7 @@ function ProductEditor({
         sortIndex: numberFromInput(item.sortIndex, index),
       }));
     const payload = {
-      slug: slug.trim(),
-      categoryId,
+      categoryId: categoryId,
       name: name.trim(),
       tagline: tagline.trim(),
       summary: summary.trim(),
@@ -316,7 +313,7 @@ function ProductEditor({
   const previewCategory = categories.find((category) => category.id === categoryId) ?? null;
   const previewData: ProductPreviewData = {
     name,
-    slug: slug.trim(),
+    slug: product?.slug ?? "",
     tagline,
     summary,
     intro: linesFromText(introText),
@@ -397,7 +394,13 @@ function ProductEditor({
       <form id="product-form" onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
         <SectionCard title="Basics">
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Name" htmlFor="product-name" required error={fieldErrors.name}>
+            <FormField
+              label="Name"
+              htmlFor="product-name"
+              required
+              className={product ? "" : "sm:col-span-2"}
+              error={fieldErrors.name}
+            >
               <input
                 id="product-name"
                 value={name}
@@ -405,21 +408,20 @@ function ProductEditor({
                 className={inputClass}
               />
             </FormField>
-            <FormField label="Slug" htmlFor="product-slug" required error={fieldErrors.slug}>
-              <IconInput
-                id="product-slug"
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-                placeholder="single-pass-honing-tools"
-                icon={<LinkIcon className="h-4 w-4" />}
-              />
-              {slugChanged && product ? (
-                <p className="mt-1 text-xs font-medium text-warning">
-                  Changing the slug creates a 301 redirect from /products/{product.slug} to /products/
-                  {slug.trim() || "…"}.
+            {product ? (
+              <FormField
+                label="URL slug"
+                hint="Generated automatically from the name; stays unchanged when you rename."
+              >
+                <p className="rounded-control border border-border bg-surface-2 px-3 py-2 font-mono text-xs break-all text-muted">
+                  /products/{product.slug}
                 </p>
-              ) : null}
-            </FormField>
+              </FormField>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted sm:col-span-2">
+                The URL slug is created automatically from the name when you save.
+              </p>
+            )}
             <FormField label="Category" htmlFor="product-category" required error={fieldErrors.categoryId}>
               <select
                 id="product-category"

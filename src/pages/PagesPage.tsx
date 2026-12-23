@@ -9,8 +9,8 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDrawer } from "../components/FormDrawer";
-import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
-import { EyeIcon, LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
+import { CheckboxField, FormField, inputClass, textareaClass } from "../components/FormField";
+import { EyeIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { PublicSitePreview } from "../components/PublicSitePreview";
 import { PagePreview } from "../components/PublicPreviews";
@@ -168,7 +168,6 @@ function PageDrawer({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const [slug, setSlug] = useState(page?.slug ?? "");
   const [title, setTitle] = useState(page?.title ?? "");
   const [body, setBody] = useState(page?.body ?? "");
   const [seoTitle, setSeoTitle] = useState(page?.seoTitle ?? "");
@@ -180,15 +179,12 @@ function PageDrawer({
   const [previewOpen, setPreviewOpen] = useState(false);
   const chrome = usePreviewChrome();
 
-  const slugChanged = page !== null && slug.trim() !== page.slug;
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFieldErrors({});
     setFormError(null);
     setSaving(true);
     const payload = {
-      slug: slug.trim(),
       title: title.trim(),
       body,
       seoTitle: nullIfBlank(seoTitle),
@@ -235,24 +231,26 @@ function PageDrawer({
           </Button>
         }
       >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={`grid gap-3 ${page ? "sm:grid-cols-2" : ""}`}>
         <FormField label="Title" htmlFor="page-title" required error={fieldErrors.title}>
           <input id="page-title" value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} />
         </FormField>
-        <FormField label="Slug" htmlFor="page-slug" required error={fieldErrors.slug}>
-          <IconInput
-            id="page-slug"
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            icon={<LinkIcon className="h-4 w-4" />}
-          />
-          {slugChanged && page ? (
-            <p className="mt-1 text-xs font-medium text-warning">
-              Changing the slug creates a 301 redirect from /pages/{page.slug} to /pages/{slug.trim() || "…"}.
+        {page ? (
+          <FormField
+            label="URL slug"
+            hint="Generated automatically from the title; stays unchanged when you rename."
+          >
+            <p className="rounded-control border border-border bg-surface-2 px-3 py-2 font-mono text-xs break-all text-muted">
+              /pages/{page.slug}
             </p>
-          ) : null}
-        </FormField>
+          </FormField>
+        ) : null}
       </div>
+      {!page ? (
+        <p className="text-xs leading-relaxed text-muted">
+          The URL slug is created automatically from the title.
+        </p>
+      ) : null}
       <FormField label="Body" htmlFor="page-body" required hint="Markdown/plain text content." error={fieldErrors.body}>
         <textarea
           id="page-body"

@@ -9,7 +9,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDrawer } from "../components/FormDrawer";
 import { FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
-import { HashIcon, LinkIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
+import { HashIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
@@ -171,7 +171,6 @@ function CategoryDrawer({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const [slug, setSlug] = useState(category?.slug ?? "");
   const [name, setName] = useState(category?.name ?? "");
   const [short, setShort] = useState(category?.short ?? "");
   const [blurb, setBlurb] = useState(category?.blurb ?? "");
@@ -180,15 +179,12 @@ function CategoryDrawer({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const slugChanged = category !== null && slug.trim() !== category.slug;
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFieldErrors({});
     setFormError(null);
     setSaving(true);
     const payload = {
-      slug: slug.trim(),
       name: name.trim(),
       short: short.trim(),
       blurb: blurb.trim(),
@@ -228,20 +224,20 @@ function CategoryDrawer({
       <FormField label="Name" htmlFor="category-name" required error={fieldErrors.name}>
         <input id="category-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
       </FormField>
-      <FormField label="Slug" htmlFor="category-slug" required error={fieldErrors.slug}>
-        <IconInput
-          id="category-slug"
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-          icon={<LinkIcon className="h-4 w-4" />}
-        />
-        {slugChanged && category ? (
-          <p className="mt-1 text-xs font-medium text-warning">
-            Changing the slug creates a 301 redirect from /products?category={category.slug} to /products?category=
-            {slug.trim() || "…"}.
+      {category ? (
+        <FormField
+          label="URL slug"
+          hint="Generated automatically from the name; stays unchanged when you rename."
+        >
+          <p className="rounded-control border border-border bg-surface-2 px-3 py-2 font-mono text-xs break-all text-muted">
+            /products?category={category.slug}
           </p>
-        ) : null}
-      </FormField>
+        </FormField>
+      ) : (
+        <p className="text-xs leading-relaxed text-muted">
+          The URL slug is created automatically from the name.
+        </p>
+      )}
       <FormField label="Short name" htmlFor="category-short" required error={fieldErrors.short}>
         <input id="category-short" value={short} onChange={(event) => setShort(event.target.value)} className={inputClass} />
       </FormField>

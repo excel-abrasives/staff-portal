@@ -12,7 +12,7 @@ import { ErrorBanner, FieldError } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
 import { GlassCard } from "../components/GlassCard";
 import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
-import { EyeIcon, HashIcon, ImageIcon, LinkIcon, PlusIcon, SaveIcon, SearchIcon, TrashIcon } from "../components/Icons";
+import { EyeIcon, HashIcon, ImageIcon, PlusIcon, SaveIcon, SearchIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
 import { PublicSitePreview } from "../components/PublicSitePreview";
@@ -207,7 +207,6 @@ function IndustryDrawer({
 }) {
   const toast = useToast();
   const chrome = usePreviewChrome();
-  const [slug, setSlug] = useState(industry?.slug ?? "");
   const [name, setName] = useState(industry?.name ?? "");
   const [description, setDescription] = useState(industry?.description ?? "");
   const [image, setImage] = useState(industry?.image ?? "");
@@ -238,7 +237,6 @@ function IndustryDrawer({
     setFormError(null);
     setSaving(true);
     const payload = {
-      slug: slug.trim(),
       name: name.trim(),
       description: description.trim(),
       image: nullIfBlank(image),
@@ -294,14 +292,20 @@ function IndustryDrawer({
       <FormField label="Name" htmlFor="industry-name" required error={fieldErrors.name}>
         <input id="industry-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
       </FormField>
-      <FormField label="Slug" htmlFor="industry-slug" required error={fieldErrors.slug}>
-        <IconInput
-          id="industry-slug"
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-          icon={<LinkIcon className="h-4 w-4" />}
-        />
-      </FormField>
+      {industry ? (
+        <FormField
+          label="URL slug"
+          hint="Generated automatically from the name; stays unchanged when you rename."
+        >
+          <p className="rounded-control border border-border bg-surface-2 px-3 py-2 font-mono text-xs break-all text-muted">
+            /industries#{industry.slug}
+          </p>
+        </FormField>
+      ) : (
+        <p className="text-xs leading-relaxed text-muted">
+          The URL slug is created automatically from the name.
+        </p>
+      )}
       <FormField label="Description" htmlFor="industry-description" required error={fieldErrors.description}>
         <textarea
           id="industry-description"
