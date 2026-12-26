@@ -1,34 +1,20 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  apiErrorMessage,
-  apiGet,
-  apiPost,
-  ApiError,
-  isAmbiguousApiError,
-  isApiErrorStatus,
-  parseFieldErrors,
-} from "../lib/api";
+import { apiGet, isApiErrorStatus } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { parseIstLocalDateTime } from "../lib/date";
-import { formatIST, nullIfBlank } from "../lib/format";
-import { invalidateCustomerRelated } from "../lib/invalidate";
-import { formatINR, formatPercent } from "../lib/money";
+import { formatIST } from "../lib/format";
+import { formatINR, formatPercent, parseQtyMilli } from "../lib/money";
 import { firstAllowedPath } from "../lib/permissions";
 import type {
   DispatchItem,
   DispatchWaitingItem,
   ProformaDetail,
 } from "../lib/types";
+import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { DataTable, type Column } from "../components/DataTable";
-import { FormDrawer } from "../components/FormDrawer";
-import {
-  FormField,
-  inputClass,
-  textareaClass,
-} from "../components/FormField";
+import { DispatchDrawer } from "../components/DispatchDrawer";
 import { PageHeader } from "../components/PageHeader";
 import { SectionCard } from "../components/GlassCard";
 import {
@@ -37,9 +23,7 @@ import {
   LoadingSkeleton,
   QueryErrorState,
 } from "../components/States";
-import { useToast } from "../components/Toast";
 
-const DISPATCH_FIELDS = new Set(["dispatchedAt", "dispatchRef", "transport", "notes"]);
 const DISPATCH_PERMISSION_LABEL = "dispatch.mark or proformas.view_all";
 
 function ruleLabel(proforma: ProformaDetail): string {
@@ -49,192 +33,47 @@ function ruleLabel(proforma: ProformaDetail): string {
   return proforma.dispatchRule;
 }
 
-/** Current instant as a `datetime-local` value in IST (`YYYY-MM-DDTHH:mm`). */
-function nowIstLocalInput(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  const rawHour = get("hour");
-  const hour = rawHour === "24" ? "00" : rawHour;
-  return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}`;
+function DispatchStateCell({ proforma }: { proforma: ProformaDetail }) {
+  if (proforma.dispatchState !== "PARTIAL") {
+    return <span className="text-sm text-muted">Not dispatched</span>;
+  }
+  const remainingLines = proforma.items.filter((item) => {
+    const remainingMilli = parseQtyMilli(item.remainingQty ?? item.qty);
+    return remainingMilli !== null && remainingMilli > 0n;
+  });
+  return (
+    <div className="flex min-w-[190px] flex-col gap-1">
+      <Badge tone="warning">Partially dispatched</Badge>
+      <span className="text-xs text-muted">
+        {remainingLines.length} of {proforma.items.length} line
+        {proforma.items.length === 1 ? "" : "s"} remaining
+      </span>
+      {remainingLines.length > 0 ? (
+        <ul className="flex flex-col gap-0.5">
+          {remainingLines.map((item) => (
+            <li key={item.id} className="font-mono text-[11px] text-ink tabular-nums">
+              {item.itemName}: {item.remainingQty ?? item.qty} {item.unit} left
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
-function MarkDispatchDrawer({ item, onClose }: { item: DispatchItem; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const proforma = item.proforma;
-  const [dispatchedAt, setDispatchedAt] = useState(nowIstLocalInput);
-  const [dispatchRef, setDispatchRef] = useState("");
-  const [transport, setTransport] = useState("");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (saving) return;
-    setFieldErrors({});
-    setFormError(null);
-
-    const localErrors: Record<string, string> = {};
-    const parsedDate = dispatchedAt.trim() === "" ? null : parseIstLocalDateTime(dispatchedAt);
-    if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
-      localErrors.dispatchedAt = "Choose the dispatch date and time.";
-    }
-    if (dispatchRef.trim() === "") {
-      localErrors.dispatchRef = "Enter the dispatch reference.";
-    }
-    if (Object.keys(localErrors).length > 0) {
-      setFieldErrors(localErrors);
-      setFormError("Please fix the highlighted fields.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await apiPost<ProformaDetail>(`/proformas/${proforma.id}/dispatch`, {
-        dispatchedAt: parsedDate!.toISOString(),
-        dispatchRef: dispatchRef.trim(),
-        transport: nullIfBlank(transport),
-        notes: nullIfBlank(notes),
-      });
-      void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
-      void queryClient.invalidateQueries({ queryKey: ["proformas"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      void queryClient.invalidateQueries({ queryKey: ["proforma", proforma.id] });
-      invalidateCustomerRelated(queryClient, item.customer.id);
-      toast.show(`PI ${proforma.piNo ?? "—"} marked dispatched`);
-      onClose();
-    } catch (err) {
-      if (isApiErrorStatus(err, 422)) {
-        const gateReason =
-          err instanceof ApiError && typeof err.details?.gateReason === "string"
-            ? err.details.gateReason
-            : null;
-        const message = apiErrorMessage(err);
-        setFormError(
-          gateReason && !message.includes(gateReason) ? `${message} — ${gateReason}` : message,
-        );
-        void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
-      } else if (isApiErrorStatus(err, 409)) {
-        setFormError("This PI was already dispatched.");
-        void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
-        void queryClient.invalidateQueries({ queryKey: ["proformas"] });
-        void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-        void queryClient.invalidateQueries({ queryKey: ["proforma", proforma.id] });
-        invalidateCustomerRelated(queryClient, item.customer.id);
-      } else {
-        if (isAmbiguousApiError(err)) {
-          void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
-          void queryClient.invalidateQueries({ queryKey: ["proformas"] });
-          void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-          void queryClient.invalidateQueries({ queryKey: ["proforma", proforma.id] });
-          invalidateCustomerRelated(queryClient, item.customer.id);
-        }
-        const parsed = parseFieldErrors(err, DISPATCH_FIELDS);
-        setFieldErrors(parsed.fieldErrors);
-        setFormError(
-          parsed.formError ??
-            (Object.keys(parsed.fieldErrors).length > 0
-              ? "Please fix the highlighted fields."
-              : apiErrorMessage(err)),
-        );
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <FormDrawer
-      title="Mark dispatched"
-      onClose={onClose}
-      formId="mark-dispatch-form"
-      onSubmit={handleSubmit}
-      saving={saving}
-      formError={formError}
-      submitLabel="Mark dispatched"
-      width="md"
-    >
-      <div className="rounded-control border border-border bg-surface-2 px-3 py-2">
-        <p className="text-sm font-medium text-ink">
-          {proforma.piNo ?? "—"} · {item.customer.name}
-        </p>
-        <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">
-          Total {formatINR(proforma.total)} · approved {formatINR(item.paid.approvedTotal)}
-        </p>
-      </div>
-      <FormField
-        label="Dispatched at (IST)"
-        htmlFor="dispatch-at"
-        required
-        error={fieldErrors.dispatchedAt}
-        hint="Prefilled with the current IST time."
-      >
-        <input
-          id="dispatch-at"
-          type="datetime-local"
-          value={dispatchedAt}
-          onChange={(event) => setDispatchedAt(event.target.value)}
-          className={inputClass}
-        />
-      </FormField>
-      <FormField
-        label="Dispatch reference"
-        htmlFor="dispatch-ref"
-        required
-        error={fieldErrors.dispatchRef}
-      >
-        <input
-          id="dispatch-ref"
-          type="text"
-          value={dispatchRef}
-          onChange={(event) => setDispatchRef(event.target.value)}
-          className={inputClass}
-          maxLength={120}
-          placeholder="LR / docket / courier reference"
-        />
-      </FormField>
-      <FormField label="Transport" htmlFor="dispatch-transport" error={fieldErrors.transport}>
-        <input
-          id="dispatch-transport"
-          type="text"
-          value={transport}
-          onChange={(event) => setTransport(event.target.value)}
-          className={inputClass}
-          maxLength={120}
-          placeholder="Transporter / road courier"
-        />
-      </FormField>
-      <FormField label="Notes" htmlFor="dispatch-notes" error={fieldErrors.notes}>
-        <textarea
-          id="dispatch-notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          className={textareaClass}
-          rows={3}
-          placeholder="Optional dispatch notes"
-        />
-      </FormField>
-      <p className="text-xs leading-relaxed text-muted">
-        Dispatch closes this PI for revisions and cancellation.
-      </p>
-    </FormDrawer>
-  );
+interface DispatchNotice {
+  tone: "success" | "warning";
+  message: string;
+  proformaId: string;
+  piNo: string | null;
 }
 
 export function DispatchPage() {
   const { hasPermission, permissions } = useAuth();
+  const queryClient = useQueryClient();
   const canDispatch = hasPermission("dispatch.mark");
   const [target, setTarget] = useState<DispatchItem | null>(null);
+  const [notice, setNotice] = useState<DispatchNotice | null>(null);
 
   const queueQuery = useQuery({
     queryKey: ["dispatch", "queue"],
@@ -314,6 +153,11 @@ export function DispatchPage() {
     { key: "piNo", header: "PI No", className: "whitespace-nowrap", cell: (item) => piLink(item.proforma) },
     { key: "customer", header: "Customer", cell: customerCell },
     {
+      key: "dispatchState",
+      header: "Dispatch state",
+      cell: (item) => <DispatchStateCell proforma={item.proforma} />,
+    },
+    {
       key: "total",
       header: "Total",
       headerClassName: "text-right",
@@ -358,7 +202,7 @@ export function DispatchPage() {
           aria-describedby={!canDispatch ? "dispatch-permission-hint" : undefined}
           onClick={() => setTarget(item)}
         >
-          Mark dispatched
+          Dispatch
         </Button>
       ),
     },
@@ -367,6 +211,11 @@ export function DispatchPage() {
   const waitingColumns: Column<DispatchWaitingItem>[] = [
     { key: "piNo", header: "PI No", className: "whitespace-nowrap", cell: (item) => piLink(item.proforma) },
     { key: "customer", header: "Customer", cell: customerCell },
+    {
+      key: "dispatchState",
+      header: "Dispatch state",
+      cell: (item) => <DispatchStateCell proforma={item.proforma} />,
+    },
     {
       key: "total",
       header: "Total",
@@ -409,9 +258,33 @@ export function DispatchPage() {
         subtitle="Ready-to-dispatch queue and PIs waiting on the payment gate. Updates automatically every 45 seconds."
       />
 
+      {notice ? (
+        <div
+          role="status"
+          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-control border px-4 py-3 text-sm text-ink ${
+            notice.tone === "success"
+              ? "border-success/30 bg-success-soft"
+              : "border-warning/40 bg-warning-soft"
+          }`}
+        >
+          <p className="min-w-0 flex-1 leading-relaxed">{notice.message}</p>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              to={`/proformas/${notice.proformaId}`}
+              className="font-medium text-ink underline decoration-border underline-offset-2 transition-colors hover:decoration-ink"
+            >
+              View {notice.piNo ?? "PI"}
+            </Link>
+            <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <SectionCard
         title="Ready to dispatch"
-        description="Issued PIs whose payment gate is met, waiting to be marked dispatched."
+        description="Issued PIs whose payment gate is met, waiting to be dispatched (partially or fully)."
         action={
           <span className="font-mono text-[11px] text-muted tabular-nums">
             {queueQuery.isLoading ? "…" : `${queue.length} ready`}
@@ -439,7 +312,7 @@ export function DispatchPage() {
             rows={queue}
             rowKey={(item) => item.proforma.id}
             caption="PIs ready to dispatch"
-            minWidthClass="min-w-[980px]"
+            minWidthClass="min-w-[1180px]"
             empty={
               <EmptyState
                 title="Nothing ready to dispatch"
@@ -474,7 +347,7 @@ export function DispatchPage() {
             rows={waiting}
             rowKey={(item) => item.proforma.id}
             caption="PIs waiting on the payment gate"
-            minWidthClass="min-w-[960px]"
+            minWidthClass="min-w-[1140px]"
             empty={
               <EmptyState
                 title="Nothing waiting"
@@ -485,7 +358,40 @@ export function DispatchPage() {
         )}
       </SectionCard>
 
-      {target ? <MarkDispatchDrawer item={target} onClose={() => setTarget(null)} /> : null}
+      {target ? (
+        <DispatchDrawer
+          proforma={target.proforma}
+          customer={target.customer}
+          paid={target.paid}
+          onClose={() => setTarget(null)}
+          onDispatched={(updated) => {
+            const label = `PI ${updated.piNo ?? target.proforma.piNo ?? "—"}`;
+            if (updated.dispatchState === "FULL") {
+              setNotice({
+                tone: "success",
+                message: `${label} fully dispatched.`,
+                proformaId: updated.id,
+                piNo: updated.piNo ?? target.proforma.piNo,
+              });
+            } else if (updated.dispatchState === "PARTIAL") {
+              setNotice({
+                tone: "warning",
+                message: `${label} partially dispatched — remaining lines stay in the queue.`,
+                proformaId: updated.id,
+                piNo: updated.piNo ?? target.proforma.piNo,
+              });
+            } else {
+              setNotice({
+                tone: "success",
+                message: `${label} dispatch recorded.`,
+                proformaId: updated.id,
+                piNo: updated.piNo ?? target.proforma.piNo,
+              });
+            }
+            void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

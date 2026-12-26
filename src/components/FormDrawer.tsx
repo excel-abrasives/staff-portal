@@ -13,6 +13,8 @@ interface FormDrawerProps {
   saving: boolean;
   formError?: string | null;
   submitLabel: string;
+  submitDisabled?: boolean;
+  submitDisabledReason?: string;
   cancelLabel?: string;
   submitIcon?: ReactNode;
   width?: "md" | "lg" | "xl";
@@ -33,6 +35,8 @@ export function FormDrawer({
   saving,
   formError,
   submitLabel,
+  submitDisabled,
+  submitDisabledReason,
   cancelLabel = "Cancel",
   submitIcon,
   width,
@@ -57,7 +61,14 @@ export function FormDrawer({
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             {cancelLabel}
           </Button>
-          <Button type="submit" form={formId} loading={saving} icon={submitIcon}>
+          <Button
+            type="submit"
+            form={formId}
+            loading={saving}
+            icon={submitIcon}
+            disabled={submitDisabled}
+            disabledReason={submitDisabledReason}
+          >
             {submitLabel}
           </Button>
         </>

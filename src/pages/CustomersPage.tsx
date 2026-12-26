@@ -8,7 +8,12 @@ import {
   parseFieldErrors,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fetchAssignableExecutives } from "../lib/customers";
+import {
+  blankContactDraft,
+  fetchAssignableExecutives,
+  validateContactDrafts,
+  type ContactDraft,
+} from "../lib/customers";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import { decimalOrNull, formatPercent } from "../lib/money";
@@ -21,6 +26,7 @@ import type {
 } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
+import { ContactsFields, PreferredTransportField } from "../components/ContactsFields";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDisclosure } from "../components/Disclosure";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -57,7 +63,7 @@ const ACTIVE_FILTERS: { value: "" | "true" | "false"; label: string }[] = [
 
 const CUSTOMER_FIELDS = new Set([
   "name",
-  "contactPerson",
+  "contacts",
   "mobile",
   "email",
   "billingAddress",
@@ -69,6 +75,7 @@ const CUSTOMER_FIELDS = new Set([
   "creditLimit",
   "creditDays",
   "notes",
+  "preferredTransportId",
   "isActive",
   "ownerId",
 ]);
@@ -137,9 +144,44 @@ export function CustomersPage() {
       cell: (customer) => <span className="font-medium text-ink">{customer.name}</span>,
     },
     {
-      key: "contactPerson",
-      header: "Contact person",
-      cell: (customer) => <span className="text-sm text-ink">{customer.contactPerson || "—"}</span>,
+      key: "contacts",
+      header: "Contacts",
+      cell: (customer) => {
+        const contacts = customer.contacts ?? [];
+        if (contacts.length === 0) {
+          return <span className="text-sm text-ink">{customer.contactPerson || "—"}</span>;
+        }
+        return (
+          <ul className="flex min-w-[200px] flex-col gap-1.5">
+            {contacts.map((contact, index) => (
+              <li key={`${contact.name}-${contact.mobile}-${index}`} className="text-xs leading-snug">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium text-ink">{contact.name}</span>
+                  {index === 0 ? (
+                    <span className="font-mono text-[9px] tracking-[0.08em] text-muted uppercase">
+                      Primary
+                    </span>
+                  ) : null}
+                </div>
+                <div className="font-mono text-[11px] text-muted">
+                  {contact.mobile}
+                  {contact.email ? ` · ${contact.email}` : ""}
+                </div>
+              </li>
+            ))}
+          </ul>
+        );
+      },
+    },
+    {
+      key: "preferredTransport",
+      header: "Preferred transport",
+      cell: (customer) =>
+        customer.preferredTransport ? (
+          <span className="text-sm text-ink">{customer.preferredTransport.name}</span>
+        ) : (
+          <span className="text-sm text-muted">—</span>
+        ),
     },
     {
       key: "owner",
@@ -316,7 +358,7 @@ export function CustomersPage() {
             caption="Customers"
             rowLabel={(customer) => `View customer ${customer.name}`}
             onRowClick={(customer) => navigate(`/customers/${customer.id}`)}
-            minWidthClass="min-w-[940px]"
+            minWidthClass="min-w-[1120px]"
             empty={
               <EmptyState
                 title={hasFilters ? "No matching customers" : "No customers yet"}
@@ -414,7 +456,9 @@ function CustomerCreateDrawer({
   const canAssign = hasPermission("customers.assign");
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [name, setName] = useState("");
-  const [contactPerson, setContactPerson] = useState("");
+  const [contact1, setContact1] = useState<ContactDraft>(blankContactDraft);
+  const [contact2, setContact2] = useState<ContactDraft>(blankContactDraft);
+  const [preferredTransportId, setPreferredTransportId] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
   const [billingAddress, setBillingAddress] = useState("");
@@ -454,6 +498,10 @@ function CustomerCreateDrawer({
         localErrors.creditDays = "Enter a whole number of days (0 or more)";
       }
     }
+    const contactsResult = validateContactDrafts(contact1, contact2);
+    if (contactsResult.contactsError) localErrors.contacts = contactsResult.contactsError;
+    if (contactsResult.contact1Error) localErrors.contact1 = contactsResult.contact1Error;
+    if (contactsResult.contact2Error) localErrors.contact2 = contactsResult.contact2Error;
     if (Object.keys(localErrors).length > 0) {
       if (hasTermsFieldError(localErrors)) setTermsOpen(true);
       setFieldErrors(localErrors);
@@ -462,7 +510,7 @@ function CustomerCreateDrawer({
 
     const payload: CustomerCreateInput = {
       name: name.trim(),
-      contactPerson: nullIfBlank(contactPerson),
+      contacts: contactsResult.contacts ?? [],
       mobile: mobile.trim(),
       email: nullIfBlank(email),
       billingAddress: billingAddress.trim(),
@@ -473,6 +521,7 @@ function CustomerCreateDrawer({
       creditLimit: decimalOrNull(creditLimit),
       creditDays: creditDays.trim() === "" ? null : Number(creditDays),
       notes: nullIfBlank(notes),
+      preferredTransportId: preferredTransportId === "" ? null : preferredTransportId,
       ...(canAssign ? { ownerId: ownerId === "" ? null : ownerId } : {}),
     };
 
@@ -516,15 +565,6 @@ function CustomerCreateDrawer({
         />
       </FormField>
       <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Contact person" htmlFor="customer-contact" error={fieldErrors.contactPerson}>
-          <input
-            id="customer-contact"
-            value={contactPerson}
-            maxLength={120}
-            onChange={(event) => setContactPerson(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
         <FormField label="Mobile" htmlFor="customer-mobile" required error={fieldErrors.mobile}>
           <input
             id="customer-mobile"
@@ -535,17 +575,37 @@ function CustomerCreateDrawer({
             className={inputClass}
           />
         </FormField>
+        <FormField label="Email" htmlFor="customer-email" error={fieldErrors.email}>
+          <input
+            id="customer-email"
+            type="email"
+            value={email}
+            maxLength={190}
+            onChange={(event) => setEmail(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
       </div>
-      <FormField label="Email" htmlFor="customer-email" error={fieldErrors.email}>
-        <input
-          id="customer-email"
-          type="email"
-          value={email}
-          maxLength={190}
-          onChange={(event) => setEmail(event.target.value)}
-          className={inputClass}
-        />
-      </FormField>
+      <ContactsFields
+        idPrefix="customer"
+        contact1={contact1}
+        contact2={contact2}
+        onChange1={setContact1}
+        onChange2={setContact2}
+        errors={{
+          contact1: fieldErrors.contact1,
+          contact2: fieldErrors.contact2,
+          contacts: fieldErrors.contacts,
+        }}
+        disabled={saving}
+      />
+      <PreferredTransportField
+        id="customer-preferred-transport"
+        value={preferredTransportId}
+        onChange={setPreferredTransportId}
+        error={fieldErrors.preferredTransportId}
+        disabled={saving}
+      />
       <FormField
         label="Billing address"
         htmlFor="customer-address"

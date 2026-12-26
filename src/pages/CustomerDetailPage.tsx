@@ -9,7 +9,13 @@ import {
   parseFieldErrors,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fetchAssignableExecutives } from "../lib/customers";
+import {
+  contactDraftFrom,
+  contactsEqual,
+  fetchAssignableExecutives,
+  validateContactDrafts,
+  type ContactDraft,
+} from "../lib/customers";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
 import { decimalOrNull, formatINR, formatPercent, isZeroDecimal } from "../lib/money";
@@ -28,6 +34,7 @@ import type {
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
+import { ContactsFields, PreferredTransportField } from "../components/ContactsFields";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDisclosure } from "../components/Disclosure";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -62,7 +69,7 @@ function hasTermsFieldError(errors: Record<string, string>): boolean {
 
 const CUSTOMER_FIELDS = new Set([
   "name",
-  "contactPerson",
+  "contacts",
   "mobile",
   "email",
   "billingAddress",
@@ -74,6 +81,7 @@ const CUSTOMER_FIELDS = new Set([
   "creditLimit",
   "creditDays",
   "notes",
+  "preferredTransportId",
   "isActive",
   "ownerId",
 ]);
@@ -333,9 +341,44 @@ export function CustomerDetailPage() {
               <Badge tone="neutral">{customer.dispatchRule}</Badge>
             </div>
             <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="sm:col-span-2 lg:col-span-3">
+                <dt className={detailLabel}>Contact persons</dt>
+                <dd className="mt-1.5 text-sm">
+                  {(customer.contacts ?? []).length > 0 ? (
+                    <ul className="flex flex-col gap-2">
+                      {(customer.contacts ?? []).map((contact, index) => (
+                        <li key={`${contact.name}-${contact.mobile}-${index}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                          <span className="font-medium text-ink">{contact.name}</span>
+                          {index === 0 ? (
+                            <span className="font-mono text-[10px] tracking-[0.08em] text-muted uppercase">
+                              Primary
+                            </span>
+                          ) : null}
+                          <a
+                            href={`tel:${contact.mobile}`}
+                            className="font-mono text-xs text-ink underline decoration-border underline-offset-2 transition-colors hover:decoration-ink"
+                          >
+                            {contact.mobile}
+                          </a>
+                          {contact.email ? (
+                            <a
+                              href={`mailto:${contact.email}`}
+                              className="text-xs break-all text-ink underline decoration-border underline-offset-2 transition-colors hover:decoration-ink"
+                            >
+                              {contact.email}
+                            </a>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-ink">{customer.contactPerson || "—"}</span>
+                  )}
+                </dd>
+              </div>
               <div>
-                <dt className={detailLabel}>Contact person</dt>
-                <dd className="mt-1 text-sm text-ink">{customer.contactPerson || "—"}</dd>
+                <dt className={detailLabel}>Preferred transport</dt>
+                <dd className="mt-1 text-sm text-ink">{customer.preferredTransport?.name || "—"}</dd>
               </div>
               <div>
                 <dt className={detailLabel}>Mobile</dt>
@@ -795,7 +838,15 @@ function CustomerEditDrawer({
 }) {
   const toast = useToast();
   const [name, setName] = useState(customer.name);
-  const [contactPerson, setContactPerson] = useState(customer.contactPerson ?? "");
+  const [contact1, setContact1] = useState<ContactDraft>(() =>
+    contactDraftFrom(customer.contacts?.[0]),
+  );
+  const [contact2, setContact2] = useState<ContactDraft>(() =>
+    contactDraftFrom(customer.contacts?.[1]),
+  );
+  const [preferredTransportId, setPreferredTransportId] = useState(
+    customer.preferredTransport?.id ?? "",
+  );
   const [mobile, setMobile] = useState(customer.mobile);
   const [email, setEmail] = useState(customer.email ?? "");
   const [billingAddress, setBillingAddress] = useState(customer.billingAddress);
@@ -833,6 +884,10 @@ function CustomerEditDrawer({
         localErrors.creditDays = "Enter a whole number of days (0 or more)";
       }
     }
+    const contactsResult = validateContactDrafts(contact1, contact2);
+    if (contactsResult.contactsError) localErrors.contacts = contactsResult.contactsError;
+    if (contactsResult.contact1Error) localErrors.contact1 = contactsResult.contact1Error;
+    if (contactsResult.contact2Error) localErrors.contact2 = contactsResult.contact2Error;
     if (Object.keys(localErrors).length > 0) {
       if (hasTermsFieldError(localErrors)) setTermsOpen(true);
       setFieldErrors(localErrors);
@@ -841,8 +896,12 @@ function CustomerEditDrawer({
 
     const payload: CustomerUpdateInput = {};
     if (trimmedName !== customer.name) payload.name = trimmedName;
-    const nextContact = nullIfBlank(contactPerson);
-    if (nextContact !== (customer.contactPerson ?? null)) payload.contactPerson = nextContact;
+    const nextContacts = contactsResult.contacts ?? [];
+    if (!contactsEqual(nextContacts, customer.contacts ?? [])) payload.contacts = nextContacts;
+    const nextPreferredTransportId = preferredTransportId === "" ? null : preferredTransportId;
+    if (nextPreferredTransportId !== (customer.preferredTransport?.id ?? null)) {
+      payload.preferredTransportId = nextPreferredTransportId;
+    }
     if (trimmedMobile !== customer.mobile) payload.mobile = trimmedMobile;
     const nextEmail = nullIfBlank(email);
     if (nextEmail !== (customer.email ?? null)) payload.email = nextEmail;
@@ -906,19 +965,6 @@ function CustomerEditDrawer({
         />
       </FormField>
       <div className="grid gap-3 sm:grid-cols-2">
-        <FormField
-          label="Contact person"
-          htmlFor="customer-edit-contact"
-          error={fieldErrors.contactPerson}
-        >
-          <input
-            id="customer-edit-contact"
-            value={contactPerson}
-            maxLength={120}
-            onChange={(event) => setContactPerson(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
         <FormField label="Mobile" htmlFor="customer-edit-mobile" required error={fieldErrors.mobile}>
           <input
             id="customer-edit-mobile"
@@ -929,17 +975,45 @@ function CustomerEditDrawer({
             className={inputClass}
           />
         </FormField>
+        <FormField label="Email" htmlFor="customer-edit-email" error={fieldErrors.email}>
+          <input
+            id="customer-edit-email"
+            type="email"
+            value={email}
+            maxLength={190}
+            onChange={(event) => setEmail(event.target.value)}
+            className={inputClass}
+          />
+        </FormField>
       </div>
-      <FormField label="Email" htmlFor="customer-edit-email" error={fieldErrors.email}>
-        <input
-          id="customer-edit-email"
-          type="email"
-          value={email}
-          maxLength={190}
-          onChange={(event) => setEmail(event.target.value)}
-          className={inputClass}
-        />
-      </FormField>
+      <ContactsFields
+        idPrefix="customer-edit"
+        contact1={contact1}
+        contact2={contact2}
+        onChange1={setContact1}
+        onChange2={setContact2}
+        errors={{
+          contact1: fieldErrors.contact1,
+          contact2: fieldErrors.contact2,
+          contacts: fieldErrors.contacts,
+        }}
+        legacyNotice={
+          (customer.contacts ?? []).length === 0
+            ? customer.contactPerson
+              ? `The legacy contact person “${customer.contactPerson}” was not migrated to structured contacts — enter contact 1 to save.`
+              : "This older customer has no structured contacts saved — enter contact 1 to save."
+            : null
+        }
+        disabled={saving}
+      />
+      <PreferredTransportField
+        id="customer-edit-preferred-transport"
+        value={preferredTransportId}
+        onChange={setPreferredTransportId}
+        current={customer.preferredTransport}
+        error={fieldErrors.preferredTransportId}
+        disabled={saving}
+      />
       <FormField
         label="Billing address"
         htmlFor="customer-edit-address"

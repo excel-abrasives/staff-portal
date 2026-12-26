@@ -31,6 +31,7 @@ import {
 } from "../lib/proformaItems";
 import { useConfirmAction } from "../lib/useConfirmAction";
 import type {
+  DispatchEntryItem,
   DispatchRule,
   PaymentCreateInput,
   PaymentMode,
@@ -47,6 +48,7 @@ import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
+import { DispatchDrawer } from "../components/DispatchDrawer";
 import { Drawer } from "../components/Drawer";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
@@ -165,7 +167,9 @@ export function ProformaDetailPage() {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canWrite = hasPermission("sales.work");
+  const canDispatch = hasPermission("dispatch.mark");
 
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueLoading, setIssueLoading] = useState(false);
   const [issueError, setIssueError] = useState<string | null>(null);
@@ -290,6 +294,10 @@ export function ProformaDetailPage() {
     );
   }
 
+  const dispatchState = detail.dispatchState ?? (detail.dispatch ? "FULL" : "NONE");
+  const dispatches = detail.dispatches ?? [];
+  const hasDispatches = dispatchState !== "NONE" || dispatches.length > 0;
+
   const itemColumns: Column<ProformaItem>[] = [
     {
       key: "description",
@@ -318,6 +326,22 @@ export function ProformaDetailPage() {
       className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
       cell: (item) => `${item.qty} ${item.unit}`,
     },
+    ...(dispatchState !== "NONE"
+      ? ([
+          {
+            key: "dispatchedQty",
+            header: "Dispatched",
+            className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
+            cell: (item) => `${item.dispatchedQty ?? "0.000"} ${item.unit}`,
+          },
+          {
+            key: "remainingQty",
+            header: "Remaining",
+            className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
+            cell: (item) => `${item.remainingQty ?? item.qty} ${item.unit}`,
+          },
+        ] satisfies Column<ProformaItem>[])
+      : []),
     {
       key: "rate",
       header: "Rate",
@@ -409,7 +433,7 @@ export function ProformaDetailPage() {
               rows={detail.items}
               rowKey={(item) => item.id}
               caption="PI items"
-              minWidthClass="min-w-[760px]"
+              minWidthClass={dispatchState !== "NONE" ? "min-w-[920px]" : "min-w-[760px]"}
               empty={<EmptyState title="No items on this PI" />}
             />
             <dl className="mt-3 ml-auto grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
@@ -519,18 +543,22 @@ export function ProformaDetailPage() {
 
   const isCancelled = detail.status === "CANCELLED";
   const isIssued = detail.status === "ISSUED";
-  const dispatched = detail.dispatch !== null;
   const approvedIsZero =
     parseMoneyPaise(detail.paid.approvedTotal) === 0n ||
     parseMoneyPaise(detail.paid.approvedTotal) === null;
   const reviseBlockedReason =
-    isIssued && dispatched ? "Dispatched PIs cannot be revised" : null;
+    isIssued && hasDispatches ? "Dispatched proformas cannot be revised" : null;
   const cancelBlockedReason =
-    isIssued && dispatched
-      ? "Dispatched PIs cannot be cancelled"
+    isIssued && hasDispatches
+      ? "Dispatched proformas cannot be cancelled"
       : isIssued && !approvedIsZero
         ? "Cannot cancel: an approved payment exists"
         : null;
+  const showDispatchAction = isIssued && dispatchState !== "FULL" && canDispatch;
+  const dispatchGateBlocked = !(detail.paid.gateMet || detail.dispatchRule === "CREDIT");
+  const dispatchBlockedReason = dispatchGateBlocked
+    ? `Dispatch blocked: ${detail.paid.gateReason || "payment gate not met"}`
+    : null;
 
   const paymentColumns: Column<ProformaPayment>[] = [
     {
@@ -644,6 +672,20 @@ export function ProformaDetailPage() {
     },
   ];
 
+  const dispatchItemColumns: Column<DispatchEntryItem>[] = [
+    {
+      key: "itemName",
+      header: "Item",
+      cell: (entryItem) => <span className="text-sm text-ink">{entryItem.itemName}</span>,
+    },
+    {
+      key: "qty",
+      header: "Qty",
+      className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
+      cell: (entryItem) => `${entryItem.qty} ${entryItem.unit}`,
+    },
+  ];
+
   const revisions = revisionsQuery.data?.items ?? [];
   const revisionColumns: Column<ProformaRevision>[] = [
     {
@@ -703,6 +745,10 @@ export function ProformaDetailPage() {
                 {detail.piNo ?? "—"}
               </h2>
               <Badge status={detail.status}>{detail.status}</Badge>
+              {dispatchState === "PARTIAL" ? (
+                <Badge tone="warning">Partially dispatched</Badge>
+              ) : null}
+              {dispatchState === "FULL" ? <Badge tone="success">Dispatched</Badge> : null}
               {detail.revisionNo > 0 ? <Badge tone="neutral">Rev {detail.revisionNo}</Badge> : null}
             </div>
             <p className="mt-1 text-xs text-muted">
@@ -720,6 +766,17 @@ export function ProformaDetailPage() {
             >
               Download PDF
             </Button>
+            {showDispatchAction ? (
+              <Button
+                size="sm"
+                disabled={Boolean(dispatchBlockedReason)}
+                disabledReason={dispatchBlockedReason ?? undefined}
+                aria-describedby={dispatchBlockedReason ? "pi-dispatch-blocked-hint" : undefined}
+                onClick={() => setDispatchOpen(true)}
+              >
+                {dispatchState === "PARTIAL" ? "Dispatch remaining" : "Dispatch"}
+              </Button>
+            ) : null}
             {canWrite && isIssued ? (
               <>
                 <Button variant="secondary" size="sm" icon={<MailIcon className="h-4 w-4 shrink-0" />} onClick={() => setActiveDrawer("email")}>
@@ -761,12 +818,17 @@ export function ProformaDetailPage() {
           </div>
         </div>
 
-        {canWrite && isIssued && (reviseBlockedReason || cancelBlockedReason) ? (
+        {isIssued &&
+        ((canWrite && (reviseBlockedReason || cancelBlockedReason)) ||
+          (showDispatchAction && dispatchBlockedReason)) ? (
           <div className="mt-3 flex flex-col gap-1 rounded-control border border-border bg-surface-2/60 px-3 py-2 text-xs text-muted">
-            {reviseBlockedReason ? (
+            {showDispatchAction && dispatchBlockedReason ? (
+              <p id="pi-dispatch-blocked-hint">{dispatchBlockedReason}.</p>
+            ) : null}
+            {canWrite && reviseBlockedReason ? (
               <p id="pi-revise-blocked-hint">Revise: {reviseBlockedReason}.</p>
             ) : null}
-            {cancelBlockedReason ? (
+            {canWrite && cancelBlockedReason ? (
               <p id="pi-cancel-blocked-hint">Cancel: {cancelBlockedReason}.</p>
             ) : null}
           </div>
@@ -887,7 +949,7 @@ export function ProformaDetailPage() {
           rows={detail.items}
           rowKey={(item) => item.id}
           caption="PI items"
-          minWidthClass="min-w-[760px]"
+          minWidthClass={dispatchState !== "NONE" ? "min-w-[920px]" : "min-w-[760px]"}
           empty={<EmptyState title="No items on this PI" />}
         />
         <dl className="mt-3 ml-auto grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
@@ -951,7 +1013,69 @@ export function ProformaDetailPage() {
         </p>
       </GlassCard>
 
-      {detail.dispatch ? (
+      {dispatches.length > 0 ? (
+        <GlassCard as="section" padding="md" className="mb-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Dispatches</h2>
+            <Badge tone="neutral">{dispatches.length}</Badge>
+          </div>
+          <ol className="flex flex-col gap-3">
+            {dispatches.map((entry, index) => (
+              <li
+                key={entry.id}
+                className="rounded-control border border-border bg-surface p-3 sm:p-4"
+              >
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <h3 className="font-mono text-xs font-semibold text-ink">
+                    Dispatch {index + 1}
+                  </h3>
+                  <span className="font-mono text-[11px] text-muted tabular-nums">
+                    {formatIST(entry.dispatchedAt)}
+                  </span>
+                </div>
+                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <dt className={detailLabel}>Dispatched at</dt>
+                    <dd className="mt-1 font-mono text-xs text-ink tabular-nums">
+                      {formatIST(entry.dispatchedAt)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={detailLabel}>Dispatch ref</dt>
+                    <dd className="mt-1 font-mono text-xs break-words text-ink">
+                      {entry.dispatchRef}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={detailLabel}>Transport</dt>
+                    <dd className="mt-1 text-sm text-ink">{entry.transport || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt className={detailLabel}>Marked by</dt>
+                    <dd className="mt-1 text-sm text-ink">{entry.markedBy.name}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className={detailLabel}>Notes</dt>
+                    <dd className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+                      {entry.notes || "—"}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-3">
+                  <DataTable
+                    columns={dispatchItemColumns}
+                    rows={entry.items ?? []}
+                    rowKey={(line) => `${entry.id}-${line.proformaItemId}`}
+                    caption={`Items in dispatch ${entry.dispatchRef}`}
+                    minWidthClass="min-w-[320px]"
+                    empty={<EmptyState title="No line items recorded" />}
+                  />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </GlassCard>
+      ) : detail.dispatch ? (
         <GlassCard as="section" padding="md" className="mb-4">
           <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Dispatch</h2>
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1088,6 +1212,18 @@ export function ProformaDetailPage() {
       ) : null}
       {canWrite && activeDrawer === "cancel" ? (
         <CancelPiDrawer detail={detail} onClose={() => setActiveDrawer(null)} />
+      ) : null}
+      {showDispatchAction && dispatchOpen ? (
+        <DispatchDrawer
+          proforma={detail}
+          customer={{
+            id: detail.customer.id,
+            name: detail.customer.name,
+            mobile: detail.customer.mobile,
+          }}
+          paid={detail.paid}
+          onClose={() => setDispatchOpen(false)}
+        />
       ) : null}
     </div>
   );

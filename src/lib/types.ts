@@ -234,12 +234,31 @@ export interface Paged<T> {
 
 export type DispatchRule = "FULL" | "ADVANCE" | "CREDIT";
 
+export interface Contact {
+  name: string;
+  mobile: string;
+  email: string | null;
+}
+
+export interface Transporter {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface TransporterRef {
+  id: string;
+  name: string;
+}
+
 export interface CustomerListItem {
   id: string;
   name: string;
   contactPerson: string | null;
+  contacts: Contact[];
   mobile: string;
   email: string | null;
+  preferredTransport: TransporterRef | null;
   dispatchRule: DispatchRule;
   advancePctDefault: string | null;
   isActive: boolean;
@@ -251,6 +270,7 @@ export interface Customer {
   id: string;
   name: string;
   contactPerson: string | null;
+  contacts: Contact[];
   mobile: string;
   email: string | null;
   billingAddress: string;
@@ -262,6 +282,7 @@ export interface Customer {
   creditLimit: string | null;
   creditDays: number | null;
   notes: string | null;
+  preferredTransport: TransporterRef | null;
   isActive: boolean;
   owner: { id: string; name: string } | null;
   createdBy: string;
@@ -271,7 +292,7 @@ export interface Customer {
 
 export interface CustomerCreateInput {
   name: string;
-  contactPerson?: string | null;
+  contacts: Contact[];
   mobile: string;
   email?: string | null;
   billingAddress: string;
@@ -283,12 +304,13 @@ export interface CustomerCreateInput {
   creditLimit?: string | null;
   creditDays?: number | null;
   notes?: string | null;
+  preferredTransportId?: string | null;
   ownerId?: string | null;
 }
 
 export interface CustomerUpdateInput {
   name?: string;
-  contactPerson?: string | null;
+  contacts?: Contact[];
   mobile?: string;
   email?: string | null;
   billingAddress?: string;
@@ -300,6 +322,7 @@ export interface CustomerUpdateInput {
   creditLimit?: string | null;
   creditDays?: number | null;
   notes?: string | null;
+  preferredTransportId?: string | null;
   isActive?: boolean;
   ownerId?: string | null;
 }
@@ -459,6 +482,8 @@ export interface ProformaItem {
   taxPct: string;
   lineTotal: string;
   sortIndex: number;
+  dispatchedQty: string;
+  remainingQty: string;
 }
 
 export interface ProformaPayment {
@@ -485,13 +510,49 @@ export interface ProformaShare {
   meta: Record<string, unknown>;
 }
 
-export interface ProformaDispatch {
+export type DispatchState = "NONE" | "PARTIAL" | "FULL";
+
+export interface DispatchEntryItem {
+  proformaItemId: string;
+  itemName: string;
+  unit: string;
+  qty: string;
+}
+
+export interface DispatchEntry {
+  id: string;
   dispatchedAt: string;
   dispatchRef: string;
+  transporterId: string | null;
   transport: string | null;
   notes: string | null;
   markedBy: { id: string; name: string };
   createdAt: string;
+  items: DispatchEntryItem[];
+}
+
+/** Legacy summary of the latest dispatch entry, kept on ProformaDetail for back-compat. */
+export interface ProformaDispatch {
+  dispatchedAt: string;
+  dispatchRef: string;
+  transport: string | null;
+  transporterId?: string | null;
+  notes: string | null;
+  markedBy: { id: string; name: string };
+  createdAt: string;
+}
+
+export interface DispatchMarkItemInput {
+  proformaItemId: string;
+  qty: string;
+}
+
+export interface DispatchMarkInput {
+  dispatchedAt: string;
+  dispatchRef: string;
+  transporterId?: string | null;
+  notes?: string | null;
+  items: DispatchMarkItemInput[];
 }
 
 export interface ProformaDetail {
@@ -528,6 +589,8 @@ export interface ProformaDetail {
   updatedAt: string;
   items: ProformaItem[];
   paid: ProformaPaidSummary;
+  dispatchState: DispatchState;
+  dispatches: DispatchEntry[];
   dispatch: ProformaDispatch | null;
   payments: ProformaPayment[];
   shares: ProformaShare[];
@@ -538,7 +601,7 @@ export interface ProformaRevisionSnapshot {
   fiscalYear: string | null;
   revisionNo: number;
   customer: ProformaDetail["customer"];
-  items: Omit<ProformaItem, "id">[];
+  items: Omit<ProformaItem, "id" | "dispatchedQty" | "remainingQty">[];
   subtotal: string;
   discountTotal: string;
   taxTotal: string;
