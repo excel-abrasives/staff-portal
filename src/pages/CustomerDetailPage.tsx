@@ -9,15 +9,9 @@ import {
   parseFieldErrors,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import {
-  contactDraftFrom,
-  contactsEqual,
-  fetchAssignableExecutives,
-  validateContactDrafts,
-  type ContactDraft,
-} from "../lib/customers";
+import { CUSTOMER_FIELDS, fetchAssignableExecutives } from "../lib/customers";
 import { formatDateOnly } from "../lib/date";
-import { formatIST, nullIfBlank } from "../lib/format";
+import { formatIST } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
 import { formatINR, formatPercent, isZeroDecimal } from "../lib/money";
 import type {
@@ -25,8 +19,6 @@ import type {
   CustomerDetail,
   CustomerDuplicate,
   CustomerLedger,
-  CustomerUpdateInput,
-  DispatchRule,
   LedgerEntry,
   Paged,
   ProformaListItem,
@@ -35,18 +27,14 @@ import type {
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
-import { ContactsFields, PreferredTransportField } from "../components/ContactsFields";
+import { CustomerFormDrawer } from "../components/CustomerForm";
 import { DataTable, type Column } from "../components/DataTable";
-import { FormDisclosure } from "../components/Disclosure";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
 import {
-  CheckboxField,
   FormField,
   detailLabelClass as detailLabel,
-  inputClass,
   selectClass,
-  textareaClass,
 } from "../components/FormField";
 import { GlassCard } from "../components/GlassCard";
 import { SaveIcon } from "../components/Icons";
@@ -54,38 +42,6 @@ import { PageHeader } from "../components/PageHeader";
 import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
-
-const TERMS_FIELDS = [
-  "dispatchRule",
-  "advancePctDefault",
-  "creditLimit",
-  "creditDays",
-  "notes",
-  "isActive",
-];
-
-function hasTermsFieldError(errors: Record<string, string>): boolean {
-  return TERMS_FIELDS.some((key) => Boolean(errors[key]));
-}
-
-const CUSTOMER_FIELDS = new Set([
-  "name",
-  "contacts",
-  "mobile",
-  "email",
-  "billingAddress",
-  "gstin",
-  "pan",
-  "stateCode",
-  "dispatchRule",
-  "advancePctDefault",
-  "creditLimit",
-  "creditDays",
-  "notes",
-  "preferredTransportId",
-  "isActive",
-  "ownerId",
-]);
 
 interface CustomerLocationState {
   duplicates?: CustomerDuplicate[];
@@ -600,7 +556,8 @@ export function CustomerDetailPage() {
           </section>
 
           {canEdit && editOpen ? (
-            <CustomerEditDrawer
+            <CustomerFormDrawer
+              mode="edit"
               customer={customer}
               onClose={() => setEditOpen(false)}
               onSaved={() => {
@@ -774,318 +731,6 @@ function CustomerOwnerDrawer({
           ))}
         </select>
       </FormField>
-    </FormDrawer>
-  );
-}
-
-function CustomerEditDrawer({
-  customer,
-  onClose,
-  onSaved,
-}: {
-  customer: Customer;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const toast = useToast();
-  const [name, setName] = useState(customer.name);
-  const [contact1, setContact1] = useState<ContactDraft>(() =>
-    contactDraftFrom(customer.contacts?.[0]),
-  );
-  const [contact2, setContact2] = useState<ContactDraft>(() =>
-    contactDraftFrom(customer.contacts?.[1]),
-  );
-  const [preferredTransportId, setPreferredTransportId] = useState(
-    customer.preferredTransport?.id ?? "",
-  );
-  const [mobile, setMobile] = useState(customer.mobile);
-  const [email, setEmail] = useState(customer.email ?? "");
-  const [billingAddress, setBillingAddress] = useState(customer.billingAddress);
-  const [gstin, setGstin] = useState(customer.gstin ?? "");
-  const [pan, setPan] = useState(customer.pan ?? "");
-  const [dispatchRule, setDispatchRule] = useState<DispatchRule>(customer.dispatchRule);
-  const [advancePctDefault, setAdvancePctDefault] = useState(customer.advancePctDefault ?? "");
-  const [creditLimit, setCreditLimit] = useState(customer.creditLimit ?? "");
-  const [creditDays, setCreditDays] = useState(
-    customer.creditDays === null ? "" : String(customer.creditDays),
-  );
-  const [notes, setNotes] = useState(customer.notes ?? "");
-  const [isActive, setIsActive] = useState(customer.isActive);
-  const [saving, setSaving] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [termsOpen, setTermsOpen] = useState(false);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setFieldErrors({});
-    setFormError(null);
-
-    const trimmedName = name.trim();
-    const trimmedMobile = mobile.trim();
-    const trimmedAddress = billingAddress.trim();
-
-    const localErrors: Record<string, string> = {};
-    if (!trimmedName) localErrors.name = "Name is required";
-    if (!trimmedMobile) localErrors.mobile = "Mobile is required";
-    if (!trimmedAddress) localErrors.billingAddress = "Billing address is required";
-    if (creditDays.trim() !== "") {
-      const parsedDays = Number(creditDays);
-      if (!Number.isInteger(parsedDays) || parsedDays < 0) {
-        localErrors.creditDays = "Enter a whole number of days (0 or more)";
-      }
-    }
-    const contactsResult = validateContactDrafts(contact1, contact2);
-    if (contactsResult.contactsError) localErrors.contacts = contactsResult.contactsError;
-    if (contactsResult.contact1Error) localErrors.contact1 = contactsResult.contact1Error;
-    if (contactsResult.contact2Error) localErrors.contact2 = contactsResult.contact2Error;
-    if (Object.keys(localErrors).length > 0) {
-      if (hasTermsFieldError(localErrors)) setTermsOpen(true);
-      setFieldErrors(localErrors);
-      return;
-    }
-
-    const payload: CustomerUpdateInput = {};
-    if (trimmedName !== customer.name) payload.name = trimmedName;
-    const nextContacts = contactsResult.contacts ?? [];
-    if (!contactsEqual(nextContacts, customer.contacts ?? [])) payload.contacts = nextContacts;
-    const nextPreferredTransportId = preferredTransportId === "" ? null : preferredTransportId;
-    if (nextPreferredTransportId !== (customer.preferredTransport?.id ?? null)) {
-      payload.preferredTransportId = nextPreferredTransportId;
-    }
-    if (trimmedMobile !== customer.mobile) payload.mobile = trimmedMobile;
-    const nextEmail = nullIfBlank(email);
-    if (nextEmail !== (customer.email ?? null)) payload.email = nextEmail;
-    if (trimmedAddress !== customer.billingAddress) payload.billingAddress = trimmedAddress;
-    const nextGstin = nullIfBlank(gstin);
-    if (nextGstin !== (customer.gstin ?? null)) payload.gstin = nextGstin;
-    const nextPan = nullIfBlank(pan);
-    if (nextPan !== (customer.pan ?? null)) payload.pan = nextPan;
-    if (dispatchRule !== customer.dispatchRule) payload.dispatchRule = dispatchRule;
-    const nextAdvance = dispatchRule === "ADVANCE" ? nullIfBlank(advancePctDefault) : null;
-    if (nextAdvance !== (customer.advancePctDefault ?? null)) {
-      payload.advancePctDefault = nextAdvance;
-    }
-    const nextCreditLimit = nullIfBlank(creditLimit);
-    if (nextCreditLimit !== (customer.creditLimit ?? null)) payload.creditLimit = nextCreditLimit;
-    const nextCreditDays = creditDays.trim() === "" ? null : Number(creditDays);
-    if (nextCreditDays !== (customer.creditDays ?? null)) payload.creditDays = nextCreditDays;
-    const nextNotes = nullIfBlank(notes);
-    if (nextNotes !== (customer.notes ?? null)) payload.notes = nextNotes;
-    if (isActive !== customer.isActive) payload.isActive = isActive;
-
-    if (Object.keys(payload).length === 0) {
-      toast.show("No changes to save", "info");
-      onSaved();
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await apiPatch<Customer>(`/customers/${customer.id}`, payload);
-      toast.show("Customer saved");
-      onSaved();
-    } catch (err) {
-      const parsed = parseFieldErrors(err, CUSTOMER_FIELDS);
-      if (hasTermsFieldError(parsed.fieldErrors)) setTermsOpen(true);
-      setFieldErrors(parsed.fieldErrors);
-      setFormError(parsed.formError);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <FormDrawer
-      title="Edit customer"
-      onClose={onClose}
-      formId="customer-edit-form"
-      onSubmit={handleSubmit}
-      saving={saving}
-      formError={formError}
-      submitLabel="Save customer"
-      submitIcon={<SaveIcon className="h-4 w-4 shrink-0" />}
-    >
-      <FormField label="Name" htmlFor="customer-edit-name" required error={fieldErrors.name}>
-        <input
-          id="customer-edit-name"
-          value={name}
-          maxLength={160}
-          onChange={(event) => setName(event.target.value)}
-          className={inputClass}
-        />
-      </FormField>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Mobile" htmlFor="customer-edit-mobile" required error={fieldErrors.mobile}>
-          <input
-            id="customer-edit-mobile"
-            type="tel"
-            value={mobile}
-            maxLength={20}
-            onChange={(event) => setMobile(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="Email" htmlFor="customer-edit-email" error={fieldErrors.email}>
-          <input
-            id="customer-edit-email"
-            type="email"
-            value={email}
-            maxLength={190}
-            onChange={(event) => setEmail(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-      </div>
-      <ContactsFields
-        idPrefix="customer-edit"
-        contact1={contact1}
-        contact2={contact2}
-        onChange1={setContact1}
-        onChange2={setContact2}
-        errors={{
-          contact1: fieldErrors.contact1,
-          contact2: fieldErrors.contact2,
-          contacts: fieldErrors.contacts,
-        }}
-        legacyNotice={
-          (customer.contacts ?? []).length === 0
-            ? customer.contactPerson
-              ? `The legacy contact person “${customer.contactPerson}” was not migrated to structured contacts — enter contact 1 to save.`
-              : "This older customer has no structured contacts saved — enter contact 1 to save."
-            : null
-        }
-        disabled={saving}
-      />
-      <PreferredTransportField
-        id="customer-edit-preferred-transport"
-        value={preferredTransportId}
-        onChange={setPreferredTransportId}
-        current={customer.preferredTransport}
-        error={fieldErrors.preferredTransportId}
-        disabled={saving}
-      />
-      <FormField
-        label="Billing address"
-        htmlFor="customer-edit-address"
-        required
-        error={fieldErrors.billingAddress}
-      >
-        <textarea
-          id="customer-edit-address"
-          value={billingAddress}
-          maxLength={4000}
-          onChange={(event) => setBillingAddress(event.target.value)}
-          className={textareaClass}
-        />
-      </FormField>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="GSTIN" htmlFor="customer-edit-gstin" error={fieldErrors.gstin}>
-          <input
-            id="customer-edit-gstin"
-            value={gstin}
-            maxLength={20}
-            onChange={(event) => setGstin(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="PAN" htmlFor="customer-edit-pan" error={fieldErrors.pan}>
-          <input
-            id="customer-edit-pan"
-            value={pan}
-            maxLength={20}
-            onChange={(event) => setPan(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-      </div>
-      <FormDisclosure
-        id="customer-edit-terms-panel"
-        title="Billing terms & notes"
-        hint="Dispatch rule, advance %, credit limit, credit days, notes and active status"
-        open={termsOpen}
-        onToggle={() => setTermsOpen((value) => !value)}
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Dispatch rule" htmlFor="customer-edit-rule" error={fieldErrors.dispatchRule}>
-            <select
-              id="customer-edit-rule"
-              value={dispatchRule}
-              onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
-              className={selectClass}
-            >
-              <option value="ADVANCE">ADVANCE</option>
-              <option value="FULL">FULL</option>
-              <option value="CREDIT">CREDIT</option>
-            </select>
-          </FormField>
-          {dispatchRule === "ADVANCE" ? (
-            <FormField
-              label="Advance % default"
-              htmlFor="customer-edit-advance"
-              hint="Optional default advance % when rule is ADVANCE"
-              error={fieldErrors.advancePctDefault}
-            >
-              <input
-                id="customer-edit-advance"
-                type="text"
-                inputMode="decimal"
-                value={advancePctDefault}
-                onChange={(event) => setAdvancePctDefault(event.target.value)}
-                className={inputClass}
-                placeholder="e.g. 50"
-              />
-            </FormField>
-          ) : null}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField
-            label="Credit limit (₹)"
-            htmlFor="customer-edit-credit-limit"
-            error={fieldErrors.creditLimit}
-          >
-            <input
-              id="customer-edit-credit-limit"
-              type="text"
-              inputMode="decimal"
-              value={creditLimit}
-              onChange={(event) => setCreditLimit(event.target.value)}
-              className={inputClass}
-              placeholder="e.g. 100000"
-            />
-          </FormField>
-          <FormField
-            label="Credit days"
-            htmlFor="customer-edit-credit-days"
-            error={fieldErrors.creditDays}
-          >
-            <input
-              id="customer-edit-credit-days"
-              type="number"
-              min={0}
-              step={1}
-              value={creditDays}
-              onChange={(event) => setCreditDays(event.target.value)}
-              className={inputClass}
-            />
-          </FormField>
-        </div>
-        <FormField label="Notes" htmlFor="customer-edit-notes" error={fieldErrors.notes}>
-          <textarea
-            id="customer-edit-notes"
-            value={notes}
-            maxLength={4000}
-            onChange={(event) => setNotes(event.target.value)}
-            className={textareaClass}
-          />
-        </FormField>
-        <CheckboxField
-          label="Active customer"
-          checked={isActive}
-          onChange={setIsActive}
-          hint="Uncheck to make this customer inactive."
-        />
-      </FormDisclosure>
     </FormDrawer>
   );
 }

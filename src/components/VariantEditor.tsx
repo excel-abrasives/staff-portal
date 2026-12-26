@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { Fragment, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiPatch, apiPost, apiDelete, parseFieldErrors } from "../lib/api";
 import { linesFromText, nullIfBlank, numberFromInput, textFromLines } from "../lib/format";
@@ -81,6 +81,296 @@ interface BuilderTable {
   rows: string[][];
 }
 
+// ---------------------------------------------------------------- shared spec editors
+
+interface SpecRowDraft { label: string; value: string; sortIndex: string }
+interface SpecRowItem extends SpecRowDraft { key: string | number; id?: string }
+type SpecFieldVariant = "existing" | "builder" | "new";
+
+interface SpecFieldProps {
+  kind?: "text" | "number";
+  id?: string;
+  label?: string;
+  ariaLabel?: string;
+  placeholder?: string;
+  value: string;
+  onChange: (value: string) => void;
+  wrapperClassName?: string;
+}
+
+/** One text/number spec input — labelled (visible label + id) or aria-labelled (builder rows). */
+function SpecField({ kind = "text", id, label, ariaLabel, placeholder, value, onChange, wrapperClassName }: SpecFieldProps) {
+  const props = { id, "aria-label": ariaLabel, placeholder, value, onChange: (event: { target: { value: string } }) => onChange(event.target.value) };
+  const control =
+    kind === "number" ? (
+      <IconInput {...props} type="number" icon={<HashIcon className="h-4 w-4" />} />
+    ) : (
+      <input {...props} className={inputClass} />
+    );
+  if (!label) return control;
+  return (
+    <div className={wrapperClassName}>
+      <label htmlFor={id} className={fieldLabelClass}>{label}</label>
+      {control}
+    </div>
+  );
+}
+
+function updateTableRowCell(rows: string[][], rowIndex: number, columnIndex: number, value: string, columns: string[]) {
+  return rows.map((row, ri) => (ri === rowIndex ? columns.map((_, ci) => (ci === columnIndex ? value : (row[ci] ?? ""))) : row));
+}
+
+function trimTableRows(rows: string[][], columns: string[]): string[][] {
+  return rows.map((row) => columns.map((_, index) => (row[index] ?? "").trim()));
+}
+
+function SpecRowFields({ row, variant, idKey, onChange }: {
+  row: SpecRowDraft;
+  variant: "labelled" | "builder";
+  idKey?: string;
+  onChange: (patch: Partial<SpecRowDraft>) => void;
+}) {
+  const labelled = variant === "labelled";
+  const fields: { key: keyof SpecRowDraft; label: string; aria: string; id: string; kind?: "number" }[] = [
+    { key: "label", label: "Label", aria: "Row label", id: "label" },
+    { key: "value", label: "Value", aria: "Row value", id: "value" },
+    { key: "sortIndex", label: "Sort", aria: "Row sort index", id: "sort", kind: "number" },
+  ];
+  return (
+    <>
+      {fields.map((field) => (
+        <SpecField
+          key={field.key}
+          kind={field.kind}
+          id={labelled ? `row-${field.id}-${idKey}` : undefined}
+          label={labelled ? field.label : undefined}
+          ariaLabel={labelled ? undefined : field.aria}
+          placeholder={labelled ? undefined : field.label}
+          value={row[field.key]}
+          onChange={(value) => onChange({ [field.key]: value })}
+        />
+      ))}
+    </>
+  );
+}
+
+function SpecRowsEditor({ rows, variant, outerClassName, onChangeRow, onRemoveRow, onSaveRow, savingRowKey }: {
+  rows: SpecRowItem[];
+  variant: "labelled" | "builder";
+  outerClassName: string;
+  onChangeRow: (rowKey: string | number, patch: Partial<SpecRowDraft>) => void;
+  onRemoveRow: (row: SpecRowItem) => void;
+  onSaveRow?: (row: SpecRowItem) => void;
+  savingRowKey?: string | null;
+}) {
+  return (
+    <div className={outerClassName}>
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted">No rows yet.</p>
+      ) : (
+        rows.map((row) => (
+          <div
+            key={row.key}
+            className={`grid gap-2 ${variant === "labelled" ? "sm:grid-cols-[1fr_1.4fr_5rem_auto_auto]" : "sm:grid-cols-[1fr_1.4fr_5rem_auto]"} sm:items-end`}
+          >
+            <SpecRowFields row={row} variant={variant} idKey={row.id} onChange={(patch) => onChangeRow(row.key, patch)} />
+            {onSaveRow ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={savingRowKey === row.key}
+                icon={<SaveIcon className="h-4 w-4 shrink-0" />}
+                onClick={() => onSaveRow(row)}
+              >
+                Save
+              </Button>
+            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-danger"
+              icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
+              onClick={() => onRemoveRow(row)}
+            >
+              {variant === "labelled" ? "Remove" : "Remove row"}
+            </Button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function SpecGroupTitleFields({ variant, title, sortIndex, onTitleChange, onSortIndexChange, idKey }: {
+  variant: SpecFieldVariant;
+  title: string;
+  sortIndex: string;
+  onTitleChange: (value: string) => void;
+  onSortIndexChange: (value: string) => void;
+  idKey?: string;
+}) {
+  const builder = variant === "builder";
+  const isNew = variant === "new";
+  return (
+    <>
+      <SpecField
+        id={builder ? undefined : isNew ? "new-group-title" : `group-title-${idKey}`}
+        label={builder ? undefined : isNew ? "Title" : "Group title"}
+        ariaLabel={builder ? "Spec group title" : undefined}
+        placeholder={builder ? "Group title (e.g. Dimensions)" : isNew ? undefined : "e.g. Dimensions"}
+        value={title}
+        onChange={onTitleChange}
+        wrapperClassName="min-w-[160px] flex-1"
+      />
+      <SpecField
+        kind="number"
+        id={builder ? undefined : isNew ? "new-group-sort" : `group-sort-${idKey}`}
+        label={builder ? undefined : "Sort index"}
+        ariaLabel={builder ? "Spec group sort index" : undefined}
+        placeholder={builder ? "Sort" : undefined}
+        value={sortIndex}
+        onChange={onSortIndexChange}
+        wrapperClassName="w-24"
+      />
+    </>
+  );
+}
+
+function SpecTableTitleFields({ variant, title, sortIndex, onTitleChange, onSortIndexChange, idKey }: {
+  variant: SpecFieldVariant;
+  title: string;
+  sortIndex: string;
+  onTitleChange: (value: string) => void;
+  onSortIndexChange: (value: string) => void;
+  idKey?: string;
+}) {
+  const existing = variant === "existing";
+  const isNew = variant === "new";
+  return (
+    <>
+      <SpecField
+        id={existing ? `table-title-${idKey}` : undefined}
+        label={existing ? "Table title" : undefined}
+        ariaLabel={existing ? undefined : isNew ? "New table title" : "Table title"}
+        placeholder={existing ? "e.g. Grades" : isNew ? "Title" : "Table title (e.g. Grades)"}
+        value={title}
+        onChange={onTitleChange}
+      />
+      <SpecField
+        kind="number"
+        id={existing ? `table-sort-${idKey}` : undefined}
+        label={existing ? "Sort index" : undefined}
+        ariaLabel={existing ? undefined : isNew ? "New table sort index" : "Table sort index"}
+        placeholder={existing ? undefined : "Sort"}
+        value={sortIndex}
+        onChange={onSortIndexChange}
+      />
+    </>
+  );
+}
+
+function SpecTableColumnsFields({ variant, columnsText, note, onColumnsChange, onNoteChange, idKey }: {
+  variant: SpecFieldVariant;
+  columnsText: string;
+  note: string;
+  onColumnsChange: (value: string) => void;
+  onNoteChange: (value: string) => void;
+  idKey?: string;
+}) {
+  const existing = variant === "existing";
+  const isNew = variant === "new";
+  return (
+    <>
+      <SpecField
+        id={existing ? `table-columns-${idKey}` : undefined}
+        label={existing ? "Columns (comma-separated)" : undefined}
+        ariaLabel={existing ? undefined : isNew ? "New table columns, comma-separated" : "Table columns, comma-separated"}
+        placeholder={existing ? "Grade, Application" : "Columns (comma-separated)"}
+        value={columnsText}
+        onChange={onColumnsChange}
+      />
+      <SpecField
+        id={existing ? `table-note-${idKey}` : undefined}
+        label={existing ? "Note" : undefined}
+        ariaLabel={existing ? undefined : isNew ? "New table note" : "Table note"}
+        placeholder={existing ? undefined : "Note (optional)"}
+        value={note}
+        onChange={onNoteChange}
+      />
+    </>
+  );
+}
+
+function SpecTableGrid({ columns, rows, onChangeRows, variant, outerClassName, addRowClassName, emptyColumnsMessage }: {
+  columns: string[];
+  rows: string[][];
+  onChangeRows: (nextRows: string[][]) => void;
+  variant: "labelled" | "builder";
+  outerClassName: string;
+  addRowClassName: string;
+  emptyColumnsMessage: string;
+}) {
+  const labelled = variant === "labelled";
+  const cellMin = labelled ? "7rem" : "6rem";
+  return (
+    <div className={outerClassName}>
+      {columns.length === 0 ? (
+        <p className="text-xs text-muted">{emptyColumnsMessage}</p>
+      ) : rows.length === 0 ? (
+        <p className="text-xs text-muted">No rows yet.</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {rows.map((row, rowIndex) => (
+            <div key={rowIndex} className="flex flex-wrap items-end gap-2">
+              <div className="grid flex-1 gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(${cellMin}, 1fr))` }}>
+                {columns.map((column, columnIndex) => {
+                  const input = (
+                    <input
+                      {...(labelled ? {} : { "aria-label": `${column} row ${rowIndex + 1}`, placeholder: column })}
+                      value={row[columnIndex] ?? ""}
+                      onChange={(event) => onChangeRows(updateTableRowCell(rows, rowIndex, columnIndex, event.target.value, columns))}
+                      className={inputClass}
+                    />
+                  );
+                  return labelled ? (
+                    <label key={columnIndex} className={`flex min-w-0 flex-col gap-0.5 ${fieldLabelClass} mb-0`}>
+                      <span className="truncate">{column}</span>
+                      {input}
+                    </label>
+                  ) : (
+                    <Fragment key={columnIndex}>{input}</Fragment>
+                  );
+                })}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-danger"
+                icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
+                onClick={() => onChangeRows(rows.filter((_, index) => index !== rowIndex))}
+              >
+                Remove row
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      {columns.length > 0 ? (
+        <div className={addRowClassName}>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<PlusIcon className="h-4 w-4 shrink-0" />}
+            onClick={() => onChangeRows([...rows, columns.map(() => "")])}
+          >
+            Add row
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- existing spec group card
 
 function SpecGroupCard({ productId, group }: { productId: string; group: SpecGroup }) {
@@ -157,11 +447,11 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
     setAddingRow(false);
   };
 
-  const handleSaveRow = async (row: (typeof rows)[number]) => {
-    setSavingRowId(row.id);
+  const handleSaveRow = async (row: SpecRowItem) => {
+    setSavingRowId(row.id ?? "");
     await run(
       () =>
-        apiPatch(`/admin/spec-rows/${row.id}`, {
+        apiPatch(`/admin/spec-rows/${row.id ?? ""}`, {
           label: row.label.trim(),
           value: row.value,
           sortIndex: numberFromInput(row.sortIndex, 0),
@@ -174,30 +464,14 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
   return (
     <GlassCard as="div" tone="subtle" padding="sm">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[160px] flex-1">
-          <label htmlFor={`group-title-${groupId}`} className={fieldLabelClass}>
-            Group title
-          </label>
-          <input
-            id={`group-title-${groupId}`}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Dimensions"
-            className={inputClass}
-          />
-        </div>
-        <div className="w-24">
-          <label htmlFor={`group-sort-${groupId}`} className={fieldLabelClass}>
-            Sort index
-          </label>
-          <IconInput
-            id={`group-sort-${groupId}`}
-            type="number"
-            value={sortIndex}
-            onChange={(event) => setSortIndex(event.target.value)}
-            icon={<HashIcon className="h-4 w-4" />}
-          />
-        </div>
+        <SpecGroupTitleFields
+          variant="existing"
+          title={title}
+          sortIndex={sortIndex}
+          onTitleChange={setTitle}
+          onSortIndexChange={setSortIndex}
+          idKey={groupId}
+        />
         <Button
           variant="secondary"
           size="sm"
@@ -218,86 +492,21 @@ function SpecGroupCard({ productId, group }: { productId: string; group: SpecGro
         </Button>
       </div>
 
-      <div className="mt-3 flex flex-col gap-2">
-        {rows.length === 0 ? (
-          <p className="text-xs text-muted">No rows yet.</p>
-        ) : (
-          rows.map((row, index) => (
-            <div key={row.id} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_5rem_auto_auto] sm:items-end">
-              <div>
-                <label htmlFor={`row-label-${row.id}`} className={fieldLabelClass}>
-                  Label
-                </label>
-                <input
-                  id={`row-label-${row.id}`}
-                  value={row.label}
-                  onChange={(event) =>
-                    setRows((previous) =>
-                      previous.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, label: event.target.value } : item,
-                      ),
-                    )
-                  }
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor={`row-value-${row.id}`} className={fieldLabelClass}>
-                  Value
-                </label>
-                <input
-                  id={`row-value-${row.id}`}
-                  value={row.value}
-                  onChange={(event) =>
-                    setRows((previous) =>
-                      previous.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, value: event.target.value } : item,
-                      ),
-                    )
-                  }
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor={`row-sort-${row.id}`} className={fieldLabelClass}>
-                  Sort
-                </label>
-                <IconInput
-                  id={`row-sort-${row.id}`}
-                  type="number"
-                  value={row.sortIndex}
-                  onChange={(event) =>
-                    setRows((previous) =>
-                      previous.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, sortIndex: event.target.value } : item,
-                      ),
-                    )
-                  }
-                  icon={<HashIcon className="h-4 w-4" />}
-                />
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={savingRowId === row.id}
-                icon={<SaveIcon className="h-4 w-4 shrink-0" />}
-                onClick={() => void handleSaveRow(row)}
-              >
-                Save
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-danger"
-                icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
-                onClick={() => deleteRow.request({ id: row.id, label: row.label || "Untitled row" })}
-              >
-                Remove
-              </Button>
-            </div>
-          ))
-        )}
-      </div>
+      <SpecRowsEditor
+        rows={rows.map((row) => ({ ...row, key: row.id }))}
+        variant="labelled"
+        outerClassName="mt-3 flex flex-col gap-2"
+        onChangeRow={(rowKey, patch) =>
+          setRows((previous) =>
+            previous.map((item) => (item.id === rowKey ? { ...item, ...patch } : item)),
+          )
+        }
+        onSaveRow={(row) => void handleSaveRow(row)}
+        savingRowKey={savingRowId}
+        onRemoveRow={(row) =>
+          deleteRow.request({ id: row.id ?? "", label: row.label || "Untitled row" })
+        }
+      />
 
       <div className="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-[1fr_1.4fr_5rem_auto] sm:items-end">
         <div>
@@ -398,23 +607,14 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
     successMessage: "Spec table deleted",
   });
 
-  const updateCell = (rowIndex: number, columnIndex: number, value: string) => {
-    setRows((previous) =>
-      previous.map((row, ri) =>
-        ri === rowIndex ? columns.map((_, ci) => (ci === columnIndex ? value : (row[ci] ?? ""))) : row,
-      ),
-    );
-  };
-
   const handleSave = async () => {
     setSaving(true);
-    const normalizedRows = rows.map((row) => columns.map((_, index) => (row[index] ?? "").trim()));
     await run(
       () =>
         apiPatch(`/admin/spec-tables/${tableId}`, {
           title: nullIfBlank(title),
           columns,
-          rows: normalizedRows,
+          rows: trimTableRows(rows, columns),
           note: nullIfBlank(note),
           sortIndex: numberFromInput(sortIndex, table.sortIndex),
         }),
@@ -426,104 +626,35 @@ function SpecTableCard({ productId, table }: { productId: string; table: SpecTab
   return (
     <GlassCard as="div" tone="subtle" padding="sm">
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem] sm:items-end">
-        <div>
-          <label htmlFor={`table-title-${tableId}`} className={fieldLabelClass}>
-            Table title
-          </label>
-          <input
-            id={`table-title-${tableId}`}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Grades"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor={`table-sort-${tableId}`} className={fieldLabelClass}>
-            Sort index
-          </label>
-          <IconInput
-            id={`table-sort-${tableId}`}
-            type="number"
-            value={sortIndex}
-            onChange={(event) => setSortIndex(event.target.value)}
-            icon={<HashIcon className="h-4 w-4" />}
-          />
-        </div>
+        <SpecTableTitleFields
+          variant="existing"
+          title={title}
+          sortIndex={sortIndex}
+          onTitleChange={setTitle}
+          onSortIndexChange={setSortIndex}
+          idKey={tableId}
+        />
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <div>
-          <label htmlFor={`table-columns-${tableId}`} className={fieldLabelClass}>
-            Columns (comma-separated)
-          </label>
-          <input
-            id={`table-columns-${tableId}`}
-            value={columnsText}
-            onChange={(event) => setColumnsText(event.target.value)}
-            placeholder="Grade, Application"
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor={`table-note-${tableId}`} className={fieldLabelClass}>
-            Note
-          </label>
-          <input
-            id={`table-note-${tableId}`}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            className={inputClass}
-          />
-        </div>
+        <SpecTableColumnsFields
+          variant="existing"
+          columnsText={columnsText}
+          note={note}
+          onColumnsChange={setColumnsText}
+          onNoteChange={setNote}
+          idKey={tableId}
+        />
       </div>
 
-      <div className="mt-3">
-        {columns.length === 0 ? (
-          <p className="text-xs text-muted">Add column names to edit table rows.</p>
-        ) : rows.length === 0 ? (
-          <p className="text-xs text-muted">No rows yet.</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {rows.map((row, rowIndex) => (
-              <div key={rowIndex} className="flex flex-wrap items-end gap-2">
-                <div className="grid flex-1 gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(7rem, 1fr))` }}>
-                  {columns.map((column, columnIndex) => (
-                    <label key={columnIndex} className={`flex min-w-0 flex-col gap-0.5 ${fieldLabelClass} mb-0`}>
-                      <span className="truncate">{column}</span>
-                      <input
-                        value={row[columnIndex] ?? ""}
-                        onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
-                        className={inputClass}
-                      />
-                    </label>
-                  ))}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-danger"
-                  icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
-                  onClick={() => setRows((previous) => previous.filter((_, index) => index !== rowIndex))}
-                >
-                  Remove row
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-        {columns.length > 0 ? (
-          <div className="mt-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<PlusIcon className="h-4 w-4 shrink-0" />}
-              onClick={() => setRows((previous) => [...previous, columns.map(() => "")])}
-            >
-              Add row
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <SpecTableGrid
+        columns={columns}
+        rows={rows}
+        onChangeRows={setRows}
+        variant="labelled"
+        outerClassName="mt-3"
+        addRowClassName="mt-2"
+        emptyColumnsMessage="Add column names to edit table rows."
+      />
 
       <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
         <Button
@@ -573,94 +704,35 @@ function BuilderTableEditor({
   onRemove: () => void;
 }) {
   const columns = parseColumns(table.columnsText);
-  const updateCell = (rowIndex: number, columnIndex: number, value: string) => {
-    onChange({
-      ...table,
-      rows: table.rows.map((row, ri) =>
-        ri === rowIndex ? columns.map((_, ci) => (ci === columnIndex ? value : (row[ci] ?? ""))) : row,
-      ),
-    });
-  };
   return (
     <GlassCard as="div" tone="subtle" padding="sm">
       <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
-        <input
-          aria-label="Table title"
-          placeholder="Table title (e.g. Grades)"
-          value={table.title}
-          onChange={(event) => onChange({ ...table, title: event.target.value })}
-          className={inputClass}
-        />
-        <IconInput
-          aria-label="Table sort index"
-          type="number"
-          placeholder="Sort"
-          value={table.sortIndex}
-          onChange={(event) => onChange({ ...table, sortIndex: event.target.value })}
-          icon={<HashIcon className="h-4 w-4" />}
+        <SpecTableTitleFields
+          variant="builder"
+          title={table.title}
+          sortIndex={table.sortIndex}
+          onTitleChange={(value) => onChange({ ...table, title: value })}
+          onSortIndexChange={(value) => onChange({ ...table, sortIndex: value })}
         />
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <input
-          aria-label="Table columns, comma-separated"
-          placeholder="Columns (comma-separated)"
-          value={table.columnsText}
-          onChange={(event) => onChange({ ...table, columnsText: event.target.value })}
-          className={inputClass}
-        />
-        <input
-          aria-label="Table note"
-          placeholder="Note (optional)"
-          value={table.note}
-          onChange={(event) => onChange({ ...table, note: event.target.value })}
-          className={inputClass}
+        <SpecTableColumnsFields
+          variant="builder"
+          columnsText={table.columnsText}
+          note={table.note}
+          onColumnsChange={(value) => onChange({ ...table, columnsText: value })}
+          onNoteChange={(value) => onChange({ ...table, note: value })}
         />
       </div>
-      <div className="mt-2 flex flex-col gap-2">
-        {columns.length === 0 ? (
-          <p className="text-xs text-muted">Add column names to build the table grid.</p>
-        ) : table.rows.length === 0 ? (
-          <p className="text-xs text-muted">No rows yet.</p>
-        ) : (
-          table.rows.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex flex-wrap items-end gap-2">
-              <div className="grid flex-1 gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(6rem, 1fr))` }}>
-                {columns.map((column, columnIndex) => (
-                  <input
-                    key={columnIndex}
-                    aria-label={`${column} row ${rowIndex + 1}`}
-                    placeholder={column}
-                    value={row[columnIndex] ?? ""}
-                    onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
-                    className={inputClass}
-                  />
-                ))}
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-danger"
-                icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
-                onClick={() => onChange({ ...table, rows: table.rows.filter((_, index) => index !== rowIndex) })}
-              >
-                Remove row
-              </Button>
-            </div>
-          ))
-        )}
-        {columns.length > 0 ? (
-          <div>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<PlusIcon className="h-4 w-4 shrink-0" />}
-              onClick={() => onChange({ ...table, rows: [...table.rows, columns.map(() => "")] })}
-            >
-              Add row
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <SpecTableGrid
+        columns={columns}
+        rows={table.rows}
+        onChangeRows={(nextRows) => onChange({ ...table, rows: nextRows })}
+        variant="builder"
+        outerClassName="mt-2 flex flex-col gap-2"
+        addRowClassName=""
+        emptyColumnsMessage="Add column names to build the table grid."
+      />
       <div className="mt-2 flex justify-end">
         <Button
           variant="ghost"
@@ -690,81 +762,28 @@ function BuilderGroupEditor({
   return (
     <GlassCard as="div" tone="subtle" padding="sm">
       <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
-        <input
-          aria-label="Spec group title"
-          placeholder="Group title (e.g. Dimensions)"
-          value={group.title}
-          onChange={(event) => onChange({ ...group, title: event.target.value })}
-          className={inputClass}
-        />
-        <IconInput
-          aria-label="Spec group sort index"
-          type="number"
-          placeholder="Sort"
-          value={group.sortIndex}
-          onChange={(event) => onChange({ ...group, sortIndex: event.target.value })}
-          icon={<HashIcon className="h-4 w-4" />}
+        <SpecGroupTitleFields
+          variant="builder"
+          title={group.title}
+          sortIndex={group.sortIndex}
+          onTitleChange={(value) => onChange({ ...group, title: value })}
+          onSortIndexChange={(value) => onChange({ ...group, sortIndex: value })}
         />
       </div>
-      <div className="mt-2 flex flex-col gap-2">
-        {group.rows.length === 0 ? <p className="text-xs text-muted">No rows yet.</p> : null}
-        {group.rows.map((row) => (
-          <div key={row.key} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_5rem_auto] sm:items-end">
-            <input
-              aria-label="Row label"
-              placeholder="Label"
-              value={row.label}
-              onChange={(event) =>
-                onChange({
-                  ...group,
-                  rows: group.rows.map((item) =>
-                    item.key === row.key ? { ...item, label: event.target.value } : item,
-                  ),
-                })
-              }
-              className={inputClass}
-            />
-            <input
-              aria-label="Row value"
-              placeholder="Value"
-              value={row.value}
-              onChange={(event) =>
-                onChange({
-                  ...group,
-                  rows: group.rows.map((item) =>
-                    item.key === row.key ? { ...item, value: event.target.value } : item,
-                  ),
-                })
-              }
-              className={inputClass}
-            />
-            <IconInput
-              aria-label="Row sort index"
-              type="number"
-              placeholder="Sort"
-              value={row.sortIndex}
-              onChange={(event) =>
-                onChange({
-                  ...group,
-                  rows: group.rows.map((item) =>
-                    item.key === row.key ? { ...item, sortIndex: event.target.value } : item,
-                  ),
-                })
-              }
-              icon={<HashIcon className="h-4 w-4" />}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-danger"
-              icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
-              onClick={() => onChange({ ...group, rows: group.rows.filter((item) => item.key !== row.key) })}
-            >
-              Remove row
-            </Button>
-          </div>
-        ))}
-      </div>
+      <SpecRowsEditor
+        rows={group.rows}
+        variant="builder"
+        outerClassName="mt-2 flex flex-col gap-2"
+        onChangeRow={(rowKey, patch) =>
+          onChange({
+            ...group,
+            rows: group.rows.map((item) => (item.key === rowKey ? { ...item, ...patch } : item)),
+          })
+        }
+        onRemoveRow={(row) =>
+          onChange({ ...group, rows: group.rows.filter((item) => item.key !== row.key) })
+        }
+      />
       <div className="mt-2 flex flex-wrap justify-between gap-2">
         <Button
           variant="secondary"
@@ -873,7 +892,7 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
             return {
               title: nullIfBlank(item.title),
               columns,
-              rows: item.rows.map((row) => columns.map((_, index) => (row[index] ?? "").trim())),
+              rows: trimTableRows(item.rows, columns),
               note: nullIfBlank(item.note),
               sortIndex: numberFromInput(item.sortIndex, 0),
             };
@@ -964,29 +983,13 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
         </div>
         {addingGroup ? (
           <GlassCard as="div" tone="subtle" padding="sm" className="mb-3 flex flex-wrap items-end gap-2">
-            <div className="min-w-[160px] flex-1">
-              <label htmlFor="new-group-title" className={fieldLabelClass}>
-                Title
-              </label>
-              <input
-                id="new-group-title"
-                value={newGroup.title}
-                onChange={(event) => setNewGroup({ ...newGroup, title: event.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div className="w-24">
-              <label htmlFor="new-group-sort" className={fieldLabelClass}>
-                Sort index
-              </label>
-              <IconInput
-                id="new-group-sort"
-                type="number"
-                value={newGroup.sortIndex}
-                onChange={(event) => setNewGroup({ ...newGroup, sortIndex: event.target.value })}
-                icon={<HashIcon className="h-4 w-4" />}
-              />
-            </div>
+            <SpecGroupTitleFields
+              variant="new"
+              title={newGroup.title}
+              sortIndex={newGroup.sortIndex}
+              onTitleChange={(value) => setNewGroup({ ...newGroup, title: value })}
+              onSortIndexChange={(value) => setNewGroup({ ...newGroup, sortIndex: value })}
+            />
             <Button
               variant="primary"
               size="sm"
@@ -1028,35 +1031,20 @@ export function VariantDrawer({ productId, variant, defaultSortIndex, onClose }:
         {addingTable ? (
           <GlassCard as="div" tone="subtle" padding="sm" className="mb-3 flex flex-col gap-2">
             <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
-              <input
-                aria-label="New table title"
-                placeholder="Title"
-                value={newTable.title}
-                onChange={(event) => setNewTable({ ...newTable, title: event.target.value })}
-                className={inputClass}
-              />
-              <IconInput
-                aria-label="New table sort index"
-                type="number"
-                placeholder="Sort"
-                value={newTable.sortIndex}
-                onChange={(event) => setNewTable({ ...newTable, sortIndex: event.target.value })}
-                icon={<HashIcon className="h-4 w-4" />}
+              <SpecTableTitleFields
+                variant="new"
+                title={newTable.title}
+                sortIndex={newTable.sortIndex}
+                onTitleChange={(value) => setNewTable({ ...newTable, title: value })}
+                onSortIndexChange={(value) => setNewTable({ ...newTable, sortIndex: value })}
               />
             </div>
-            <input
-              aria-label="New table columns, comma-separated"
-              placeholder="Columns (comma-separated)"
-              value={newTable.columnsText}
-              onChange={(event) => setNewTable({ ...newTable, columnsText: event.target.value })}
-              className={inputClass}
-            />
-            <input
-              aria-label="New table note"
-              placeholder="Note (optional)"
-              value={newTable.note}
-              onChange={(event) => setNewTable({ ...newTable, note: event.target.value })}
-              className={inputClass}
+            <SpecTableColumnsFields
+              variant="new"
+              columnsText={newTable.columnsText}
+              note={newTable.note}
+              onColumnsChange={(value) => setNewTable({ ...newTable, columnsText: value })}
+              onNoteChange={(value) => setNewTable({ ...newTable, note: value })}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted">Create the table, then add rows and edit cells.</p>

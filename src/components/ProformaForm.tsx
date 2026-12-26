@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiPatch, apiPost, fetchAllPages, newIdempotencyKey, parseFieldErrors } from "../lib/api";
 import { customerOptionLabel } from "../lib/customers";
-import { nullIfBlank } from "../lib/format";
 import type {
   CustomerListItem,
   DispatchRule,
@@ -14,9 +13,8 @@ import type {
 import {
   blankItemDraft,
   draftFromDetailItem,
-  draftToPayload,
-  validateAdvancePct,
-  validateItemDrafts,
+  proformaTermsPayload,
+  validateProformaTerms,
   type ProformaItemDraft,
 } from "../lib/proformaItems";
 import { Button } from "./Button";
@@ -42,6 +40,109 @@ const RULE_OPTIONS: DispatchRule[] = ["FULL", "ADVANCE", "CREDIT"];
 interface ProformaFormProps {
   mode: "create" | "edit";
   initial?: ProformaDetail;
+}
+
+/** Dispatch rule + conditional Advance % fields shared by the PI form and Revise drawer. */
+export function ProformaDispatchFields({
+  idPrefix,
+  dispatchRule,
+  requiredAdvancePct,
+  fieldErrors,
+  onRuleChange,
+  onAdvanceChange,
+  disabled = false,
+  advancePlaceholder,
+}: {
+  idPrefix: string;
+  dispatchRule: DispatchRule;
+  requiredAdvancePct: string;
+  fieldErrors: Record<string, string>;
+  onRuleChange: (rule: DispatchRule) => void;
+  onAdvanceChange: (value: string) => void;
+  disabled?: boolean;
+  advancePlaceholder?: string;
+}) {
+  return (
+    <>
+      <FormField label="Dispatch rule" htmlFor={`${idPrefix}-rule`} error={fieldErrors.dispatchRule}>
+        <select
+          id={`${idPrefix}-rule`}
+          value={dispatchRule}
+          onChange={(event) => onRuleChange(event.target.value as DispatchRule)}
+          disabled={disabled}
+          className={selectClass}
+        >
+          {RULE_OPTIONS.map((rule) => (
+            <option key={rule} value={rule}>
+              {rule}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      {dispatchRule === "ADVANCE" ? (
+        <FormField
+          label="Advance %"
+          htmlFor={`${idPrefix}-advance`}
+          required
+          error={fieldErrors.requiredAdvancePct}
+          hint="Required when the rule is ADVANCE (0 < pct ≤ 100)."
+        >
+          <input
+            id={`${idPrefix}-advance`}
+            type="text"
+            inputMode="decimal"
+            value={requiredAdvancePct}
+            onChange={(event) => onAdvanceChange(event.target.value)}
+            disabled={disabled}
+            className={inputClass}
+            placeholder={advancePlaceholder}
+          />
+        </FormField>
+      ) : null}
+    </>
+  );
+}
+
+/** Notes and Terms textareas shared by the PI form and Revise drawer. */
+export function ProformaNotesTermsFields({
+  idPrefix,
+  notes,
+  terms,
+  fieldErrors,
+  onNotesChange,
+  onTermsChange,
+  disabled = false,
+}: {
+  idPrefix: string;
+  notes: string;
+  terms: string;
+  fieldErrors: Record<string, string>;
+  onNotesChange: (value: string) => void;
+  onTermsChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <>
+      <FormField label="Notes" htmlFor={`${idPrefix}-notes`} error={fieldErrors.notes}>
+        <textarea
+          id={`${idPrefix}-notes`}
+          value={notes}
+          onChange={(event) => onNotesChange(event.target.value)}
+          disabled={disabled}
+          className={textareaClass}
+        />
+      </FormField>
+      <FormField label="Terms" htmlFor={`${idPrefix}-terms`} error={fieldErrors.terms}>
+        <textarea
+          id={`${idPrefix}-terms`}
+          value={terms}
+          onChange={(event) => onTermsChange(event.target.value)}
+          disabled={disabled}
+          className={textareaClass}
+        />
+      </FormField>
+    </>
+  );
 }
 
 export function ProformaForm({ mode, initial }: ProformaFormProps) {
@@ -114,12 +215,8 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
     setFieldErrors({});
     setFormError(null);
 
-    const localErrors: Record<string, string> = {};
+    const localErrors = validateProformaTerms(dispatchRule, requiredAdvancePct, items);
     if (!customerId) localErrors.customerId = "Choose a customer.";
-    const advanceError = validateAdvancePct(dispatchRule, requiredAdvancePct);
-    if (advanceError) localErrors.requiredAdvancePct = advanceError;
-    const itemsError = validateItemDrafts(items);
-    if (itemsError) localErrors.items = itemsError;
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
@@ -129,11 +226,7 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
 
     const shared = {
       customerId: customerId.trim(),
-      dispatchRule,
-      requiredAdvancePct: dispatchRule === "ADVANCE" ? nullIfBlank(requiredAdvancePct) : null,
-      notes: nullIfBlank(notes),
-      terms: nullIfBlank(terms),
-      items: items.map(draftToPayload),
+      ...proformaTermsPayload({ dispatchRule, requiredAdvancePct, notes, terms, items }),
     };
 
     setSaving(true);
@@ -215,41 +308,16 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
           </FormField>
 
           <div className="flex min-w-0 flex-col gap-3">
-            <FormField label="Dispatch rule" htmlFor="proforma-rule" error={fieldErrors.dispatchRule}>
-              <select
-                id="proforma-rule"
-                value={dispatchRule}
-                onChange={(event) => handleRuleChange(event.target.value as DispatchRule)}
-                disabled={saving}
-                className={selectClass}
-              >
-                {RULE_OPTIONS.map((rule) => (
-                  <option key={rule} value={rule}>
-                    {rule}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            {dispatchRule === "ADVANCE" ? (
-              <FormField
-                label="Advance %"
-                htmlFor="proforma-advance"
-                required
-                error={fieldErrors.requiredAdvancePct}
-                hint="Required when the rule is ADVANCE (0 < pct ≤ 100)."
-              >
-                <input
-                  id="proforma-advance"
-                  type="text"
-                  inputMode="decimal"
-                  value={requiredAdvancePct}
-                  onChange={(event) => setRequiredAdvancePct(event.target.value)}
-                  disabled={saving}
-                  className={inputClass}
-                  placeholder="e.g. 50"
-                />
-              </FormField>
-            ) : null}
+            <ProformaDispatchFields
+              idPrefix="proforma"
+              dispatchRule={dispatchRule}
+              requiredAdvancePct={requiredAdvancePct}
+              fieldErrors={fieldErrors}
+              onRuleChange={handleRuleChange}
+              onAdvanceChange={setRequiredAdvancePct}
+              disabled={saving}
+              advancePlaceholder="e.g. 50"
+            />
           </div>
         </div>
       </SectionCard>
@@ -268,24 +336,15 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
 
       <SectionCard title="Notes & terms">
         <div className="grid gap-3 md:grid-cols-2">
-          <FormField label="Notes" htmlFor="proforma-notes" error={fieldErrors.notes}>
-            <textarea
-              id="proforma-notes"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              disabled={saving}
-              className={textareaClass}
-            />
-          </FormField>
-          <FormField label="Terms" htmlFor="proforma-terms" error={fieldErrors.terms}>
-            <textarea
-              id="proforma-terms"
-              value={terms}
-              onChange={(event) => setTerms(event.target.value)}
-              disabled={saving}
-              className={textareaClass}
-            />
-          </FormField>
+          <ProformaNotesTermsFields
+            idPrefix="proforma"
+            notes={notes}
+            terms={terms}
+            fieldErrors={fieldErrors}
+            onNotesChange={setNotes}
+            onTermsChange={setTerms}
+            disabled={saving}
+          />
         </div>
       </SectionCard>
 

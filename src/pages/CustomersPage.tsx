@@ -1,85 +1,29 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  apiGet,
-  apiPost,
-  newIdempotencyKey,
-  parseFieldErrors,
-} from "../lib/api";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { apiGet } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import {
-  blankContactDraft,
-  fetchAssignableExecutives,
-  validateContactDrafts,
-  type ContactDraft,
-} from "../lib/customers";
-import { formatIST, nullIfBlank } from "../lib/format";
+import { fetchAssignableExecutives } from "../lib/customers";
+import { formatIST } from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
 import { formatPercent } from "../lib/money";
-import type {
-  CustomerCreateInput,
-  CustomerCreateResult,
-  CustomerListItem,
-  DispatchRule,
-  Paged,
-} from "../lib/types";
+import type { CustomerListItem, Paged } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
-import { ContactsFields, PreferredTransportField } from "../components/ContactsFields";
+import { CustomerFormDrawer } from "../components/CustomerForm";
 import { DataTable, type Column } from "../components/DataTable";
-import { FormDisclosure } from "../components/Disclosure";
-import { FormDrawer } from "../components/FormDrawer";
 import { FilterTabs } from "../components/FilterTabs";
-import {
-  FormField,
-  IconInput,
-  inputClass,
-  selectClass,
-  textareaClass,
-} from "../components/FormField";
+import { IconInput, selectClass } from "../components/FormField";
 import { PlusIcon, SearchIcon, UploadIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
 import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, InlineLoadError, LoadingSkeleton, QueryErrorState } from "../components/States";
-import { useToast } from "../components/Toast";
-
-const TERMS_FIELDS = [
-  "dispatchRule",
-  "advancePctDefault",
-  "creditLimit",
-  "creditDays",
-  "notes",
-];
-
-function hasTermsFieldError(errors: Record<string, string>): boolean {
-  return TERMS_FIELDS.some((key) => Boolean(errors[key]));
-}
 
 const ACTIVE_FILTERS: { value: "" | "true" | "false"; label: string }[] = [
   { value: "", label: "All" },
   { value: "true", label: "Active" },
   { value: "false", label: "Inactive" },
 ];
-
-const CUSTOMER_FIELDS = new Set([
-  "name",
-  "contacts",
-  "mobile",
-  "email",
-  "billingAddress",
-  "gstin",
-  "pan",
-  "stateCode",
-  "dispatchRule",
-  "advancePctDefault",
-  "creditLimit",
-  "creditDays",
-  "notes",
-  "preferredTransportId",
-  "isActive",
-  "ownerId",
-]);
 
 export function CustomersPage() {
   const navigate = useNavigate();
@@ -388,7 +332,8 @@ export function CustomersPage() {
       )}
 
       {drawerOpen ? (
-        <CustomerCreateDrawer
+        <CustomerFormDrawer
+          mode="create"
           onClose={closeCreate}
           onCreated={(created) => {
             setCreateOpen(false);
@@ -402,311 +347,5 @@ export function CustomersPage() {
         />
       ) : null}
     </div>
-  );
-}
-
-function CustomerCreateDrawer({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (created: CustomerCreateResult) => void;
-}) {
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuth();
-  const canAssign = hasPermission("customers.assign");
-  const [idempotencyKey] = useState(newIdempotencyKey);
-  const [name, setName] = useState("");
-  const [contact1, setContact1] = useState<ContactDraft>(blankContactDraft);
-  const [contact2, setContact2] = useState<ContactDraft>(blankContactDraft);
-  const [preferredTransportId, setPreferredTransportId] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [email, setEmail] = useState("");
-  const [billingAddress, setBillingAddress] = useState("");
-  const [gstin, setGstin] = useState("");
-  const [pan, setPan] = useState("");
-  const [ownerId, setOwnerId] = useState("");
-  const [dispatchRule, setDispatchRule] = useState<DispatchRule>("ADVANCE");
-  const [advancePctDefault, setAdvancePctDefault] = useState("");
-  const [creditLimit, setCreditLimit] = useState("");
-  const [creditDays, setCreditDays] = useState("");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [termsOpen, setTermsOpen] = useState(false);
-
-  const executivesQuery = useQuery({
-    queryKey: ["assignable-executives"],
-    queryFn: ({ signal }) => fetchAssignableExecutives(signal),
-    enabled: canAssign,
-    staleTime: 60_000,
-  });
-  const executives = executivesQuery.data ?? [];
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setFieldErrors({});
-    setFormError(null);
-
-    const localErrors: Record<string, string> = {};
-    if (!name.trim()) localErrors.name = "Name is required";
-    if (!mobile.trim()) localErrors.mobile = "Mobile is required";
-    if (!billingAddress.trim()) localErrors.billingAddress = "Billing address is required";
-    if (creditDays.trim() !== "") {
-      const parsedDays = Number(creditDays);
-      if (!Number.isInteger(parsedDays) || parsedDays < 0) {
-        localErrors.creditDays = "Enter a whole number of days (0 or more)";
-      }
-    }
-    const contactsResult = validateContactDrafts(contact1, contact2);
-    if (contactsResult.contactsError) localErrors.contacts = contactsResult.contactsError;
-    if (contactsResult.contact1Error) localErrors.contact1 = contactsResult.contact1Error;
-    if (contactsResult.contact2Error) localErrors.contact2 = contactsResult.contact2Error;
-    if (Object.keys(localErrors).length > 0) {
-      if (hasTermsFieldError(localErrors)) setTermsOpen(true);
-      setFieldErrors(localErrors);
-      return;
-    }
-
-    const payload: CustomerCreateInput = {
-      name: name.trim(),
-      contacts: contactsResult.contacts ?? [],
-      mobile: mobile.trim(),
-      email: nullIfBlank(email),
-      billingAddress: billingAddress.trim(),
-      gstin: nullIfBlank(gstin),
-      pan: nullIfBlank(pan),
-      dispatchRule,
-      advancePctDefault: dispatchRule === "ADVANCE" ? nullIfBlank(advancePctDefault) : null,
-      creditLimit: nullIfBlank(creditLimit),
-      creditDays: creditDays.trim() === "" ? null : Number(creditDays),
-      notes: nullIfBlank(notes),
-      preferredTransportId: preferredTransportId === "" ? null : preferredTransportId,
-      ...(canAssign ? { ownerId: ownerId === "" ? null : ownerId } : {}),
-    };
-
-    setSaving(true);
-    try {
-      const created = await apiPost<CustomerCreateResult>("/customers", payload, {
-        headers: { "Idempotency-Key": idempotencyKey },
-      });
-      void queryClient.invalidateQueries({ queryKey: ["customers"] });
-      toast.show("Customer created");
-      onCreated(created);
-    } catch (err) {
-      const parsed = parseFieldErrors(err, CUSTOMER_FIELDS);
-      if (hasTermsFieldError(parsed.fieldErrors)) setTermsOpen(true);
-      setFieldErrors(parsed.fieldErrors);
-      setFormError(parsed.formError);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <FormDrawer
-      title="New customer"
-      onClose={onClose}
-      formId="customer-create-form"
-      drawerId="customer-create-drawer"
-      onSubmit={handleSubmit}
-      saving={saving}
-      formError={formError}
-      submitLabel="Create customer"
-      submitIcon={<PlusIcon className="h-4 w-4 shrink-0" />}
-    >
-      <FormField label="Name" htmlFor="customer-name" required error={fieldErrors.name}>
-        <input
-          id="customer-name"
-          value={name}
-          maxLength={160}
-          onChange={(event) => setName(event.target.value)}
-          className={inputClass}
-        />
-      </FormField>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Mobile" htmlFor="customer-mobile" required error={fieldErrors.mobile}>
-          <input
-            id="customer-mobile"
-            type="tel"
-            value={mobile}
-            maxLength={20}
-            onChange={(event) => setMobile(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="Email" htmlFor="customer-email" error={fieldErrors.email}>
-          <input
-            id="customer-email"
-            type="email"
-            value={email}
-            maxLength={190}
-            onChange={(event) => setEmail(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-      </div>
-      <ContactsFields
-        idPrefix="customer"
-        contact1={contact1}
-        contact2={contact2}
-        onChange1={setContact1}
-        onChange2={setContact2}
-        errors={{
-          contact1: fieldErrors.contact1,
-          contact2: fieldErrors.contact2,
-          contacts: fieldErrors.contacts,
-        }}
-        disabled={saving}
-      />
-      <PreferredTransportField
-        id="customer-preferred-transport"
-        value={preferredTransportId}
-        onChange={setPreferredTransportId}
-        error={fieldErrors.preferredTransportId}
-        disabled={saving}
-      />
-      <FormField
-        label="Billing address"
-        htmlFor="customer-address"
-        required
-        error={fieldErrors.billingAddress}
-      >
-        <textarea
-          id="customer-address"
-          value={billingAddress}
-          maxLength={4000}
-          onChange={(event) => setBillingAddress(event.target.value)}
-          className={textareaClass}
-        />
-      </FormField>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="GSTIN" htmlFor="customer-gstin" error={fieldErrors.gstin}>
-          <input
-            id="customer-gstin"
-            value={gstin}
-            maxLength={20}
-            onChange={(event) => setGstin(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-        <FormField label="PAN" htmlFor="customer-pan" error={fieldErrors.pan}>
-          <input
-            id="customer-pan"
-            value={pan}
-            maxLength={20}
-            onChange={(event) => setPan(event.target.value)}
-            className={inputClass}
-          />
-        </FormField>
-      </div>
-      {canAssign ? (
-        <div>
-          <FormField
-            label="Assigned executive"
-            htmlFor="customer-owner"
-            hint="Leave unassigned or bind the customer to an active sales executive."
-            error={fieldErrors.ownerId}
-          >
-            <select
-              id="customer-owner"
-              value={ownerId}
-              onChange={(event) => setOwnerId(event.target.value)}
-              disabled={saving || executivesQuery.isLoading}
-              className={selectClass}
-            >
-              <option value="">Unassigned</option>
-              {executives.map((executive) => (
-                <option key={executive.id} value={executive.id}>
-                  {executive.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          {executivesQuery.isError ? (
-            <InlineLoadError
-              className="mt-1"
-              message="Couldn't load sales executives."
-              onRetry={() => void executivesQuery.refetch()}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      <FormDisclosure
-        id="customer-terms-panel"
-        title="Billing terms & notes"
-        hint="Dispatch rule, advance %, credit limit, credit days and notes"
-        open={termsOpen}
-        onToggle={() => setTermsOpen((value) => !value)}
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Dispatch rule" htmlFor="customer-rule" error={fieldErrors.dispatchRule}>
-            <select
-              id="customer-rule"
-              value={dispatchRule}
-              onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
-              className={selectClass}
-            >
-              <option value="ADVANCE">ADVANCE</option>
-              <option value="FULL">FULL</option>
-              <option value="CREDIT">CREDIT</option>
-            </select>
-          </FormField>
-          {dispatchRule === "ADVANCE" ? (
-            <FormField
-              label="Advance % default"
-              htmlFor="customer-advance"
-              hint="Optional default advance % when rule is ADVANCE"
-              error={fieldErrors.advancePctDefault}
-            >
-              <input
-                id="customer-advance"
-                type="text"
-                inputMode="decimal"
-                value={advancePctDefault}
-                onChange={(event) => setAdvancePctDefault(event.target.value)}
-                className={inputClass}
-                placeholder="e.g. 50"
-              />
-            </FormField>
-          ) : null}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Credit limit (₹)" htmlFor="customer-credit-limit" error={fieldErrors.creditLimit}>
-            <input
-              id="customer-credit-limit"
-              type="text"
-              inputMode="decimal"
-              value={creditLimit}
-              onChange={(event) => setCreditLimit(event.target.value)}
-              className={inputClass}
-              placeholder="e.g. 100000"
-            />
-          </FormField>
-          <FormField label="Credit days" htmlFor="customer-credit-days" error={fieldErrors.creditDays}>
-            <input
-              id="customer-credit-days"
-              type="number"
-              min={0}
-              step={1}
-              value={creditDays}
-              onChange={(event) => setCreditDays(event.target.value)}
-              className={inputClass}
-            />
-          </FormField>
-        </div>
-        <FormField label="Notes" htmlFor="customer-notes" error={fieldErrors.notes}>
-          <textarea
-            id="customer-notes"
-            value={notes}
-            maxLength={4000}
-            onChange={(event) => setNotes(event.target.value)}
-            className={textareaClass}
-          />
-        </FormField>
-      </FormDisclosure>
-    </FormDrawer>
   );
 }

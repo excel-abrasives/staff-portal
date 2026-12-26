@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
@@ -25,10 +25,9 @@ import {
 import { downloadProformaPdf, proformaPdfFilename, type ProformaPdfData } from "../lib/pdf";
 import {
   draftFromDetailItem,
-  draftToPayload,
+  proformaTermsPayload,
   specEntries,
-  validateAdvancePct,
-  validateItemDrafts,
+  validateProformaTerms,
   type ProformaItemDraft,
 } from "../lib/proformaItems";
 import { useConfirmAction } from "../lib/useConfirmAction";
@@ -54,7 +53,7 @@ import { DispatchDrawer } from "../components/DispatchDrawer";
 import { Drawer } from "../components/Drawer";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
-import { FormField, detailLabelClass as detailLabel, inputClass, selectClass, textareaClass } from "../components/FormField";
+import { FormField, detailLabelClass as detailLabel, inputClass, selectClass } from "../components/FormField";
 import { GlassCard } from "../components/GlassCard";
 import {
   ArrowUpRightIcon,
@@ -65,12 +64,15 @@ import {
   TrashIcon,
 } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
-import { ProformaForm } from "../components/ProformaForm";
+import {
+  ProformaDispatchFields,
+  ProformaForm,
+  ProformaNotesTermsFields,
+} from "../components/ProformaForm";
 import { ProformaItemsEditor } from "../components/ProformaItemsEditor";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
 
-const RULE_OPTIONS: DispatchRule[] = ["FULL", "ADVANCE", "CREDIT"];
 const PAYMENT_MODES: PaymentMode[] = ["UPI", "NEFT", "RTGS", "CASH", "CHEQUE"];
 
 const PROFORMA_FORM_FIELDS = new Set([
@@ -139,6 +141,93 @@ function buildPdfData(detail: ProformaDetail, company: PublicSiteInfo["company"]
     notes: detail.notes,
     terms: detail.terms,
   };
+}
+
+interface ProformaFact {
+  label: string;
+  value: ReactNode;
+  className: string;
+  span?: boolean;
+}
+
+/** Customer/dispatch fact rows shared by the draft read-only and issued PI views. */
+function ProformaFacts({ facts }: { facts: ProformaFact[] }) {
+  return (
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {facts.map((fact) => (
+        <div key={fact.label} className={fact.span ? "sm:col-span-2 lg:col-span-3" : undefined}>
+          <dt className={detailLabel}>{fact.label}</dt>
+          <dd className={fact.className}>{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Items table + totals used by both the draft read-only view and the issued view. */
+function ProformaItemsTotals({
+  detail,
+  itemColumns,
+  dispatchState,
+}: {
+  detail: ProformaDetail;
+  itemColumns: Column<ProformaItem>[];
+  dispatchState: ProformaDetail["dispatchState"];
+}) {
+  return (
+    <section className="mb-6">
+      <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">Items</h2>
+      <DataTable
+        columns={itemColumns}
+        rows={detail.items}
+        rowKey={(item) => item.id}
+        caption="PI items"
+        minWidthClass={dispatchState !== "NONE" ? "min-w-[920px]" : "min-w-[760px]"}
+        empty={<EmptyState title="No items on this PI" />}
+      />
+      <dl className="mt-3 ml-auto grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted">Subtotal</dt>
+        <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.subtotal)}</dd>
+        {!isZeroDecimal(detail.discountTotal) ? (
+          <>
+            <dt className="text-muted">Discount</dt>
+            <dd className="text-right font-mono text-ink tabular-nums">
+              {formatINR(detail.discountTotal)}
+            </dd>
+          </>
+        ) : null}
+        <dt className="text-muted">Tax</dt>
+        <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.taxTotal)}</dd>
+        <dt className="font-semibold text-ink">Total</dt>
+        <dd className="text-right font-mono text-base font-semibold text-ink tabular-nums">
+          {formatINR(detail.total)}
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
+/** Notes & terms card used by both the draft read-only view and the issued view. */
+function ProformaNotesTermsCard({ notes, terms }: { notes: string | null; terms: string | null }) {
+  return (
+    <GlassCard as="section" padding="md" className="mb-4">
+      <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Notes &amp; terms</h2>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <h3 className={detailLabel}>Notes</h3>
+          <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+            {notes || "—"}
+          </p>
+        </div>
+        <div>
+          <h3 className={detailLabel}>Terms</h3>
+          <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+            {terms || "—"}
+          </p>
+        </div>
+      </div>
+    </GlassCard>
+  );
 }
 
 export function ProformaDetailPage() {
@@ -369,91 +458,27 @@ export function ProformaDetailPage() {
               <Badge status={detail.status}>{detail.status}</Badge>
               <Badge tone="neutral">{detail.dispatchRule}</Badge>
             </div>
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <dt className={detailLabel}>Customer</dt>
-                <dd className="mt-1 text-sm font-medium text-ink">{detail.customer.name}</dd>
-              </div>
-              <div>
-                <dt className={detailLabel}>Mobile</dt>
-                <dd className="mt-1 font-mono text-xs text-ink">{detail.customer.mobile}</dd>
-              </div>
-              <div>
-                <dt className={detailLabel}>Email</dt>
-                <dd className="mt-1 text-sm break-words text-ink">{detail.customer.email || "—"}</dd>
-              </div>
-              <div>
-                <dt className={detailLabel}>Created by</dt>
-                <dd className="mt-1 text-sm text-ink">{detail.createdBy.name}</dd>
-              </div>
-              <div>
-                <dt className={detailLabel}>Created</dt>
-                <dd className="mt-1 font-mono text-xs text-muted tabular-nums">
-                  {formatIST(detail.createdAt)}
-                </dd>
-              </div>
-              <div>
-                <dt className={detailLabel}>Updated</dt>
-                <dd className="mt-1 font-mono text-xs text-muted tabular-nums">
-                  {formatIST(detail.updatedAt)}
-                </dd>
-              </div>
-              <div className="sm:col-span-2 lg:col-span-3">
-                <dt className={detailLabel}>Billing address</dt>
-                <dd className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-                  {detail.customer.billingAddress || "—"}
-                </dd>
-              </div>
-            </dl>
-          </GlassCard>
-
-          <section className="mb-6">
-            <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">Items</h2>
-            <DataTable
-              columns={itemColumns}
-              rows={detail.items}
-              rowKey={(item) => item.id}
-              caption="PI items"
-              minWidthClass={dispatchState !== "NONE" ? "min-w-[920px]" : "min-w-[760px]"}
-              empty={<EmptyState title="No items on this PI" />}
+            <ProformaFacts
+              facts={[
+                { label: "Customer", value: detail.customer.name, className: "mt-1 text-sm font-medium text-ink" },
+                { label: "Mobile", value: detail.customer.mobile, className: "mt-1 font-mono text-xs text-ink" },
+                { label: "Email", value: detail.customer.email || "—", className: "mt-1 text-sm break-words text-ink" },
+                { label: "Created by", value: detail.createdBy.name, className: "mt-1 text-sm text-ink" },
+                { label: "Created", value: formatIST(detail.createdAt), className: "mt-1 font-mono text-xs text-muted tabular-nums" },
+                { label: "Updated", value: formatIST(detail.updatedAt), className: "mt-1 font-mono text-xs text-muted tabular-nums" },
+                {
+                  label: "Billing address",
+                  value: detail.customer.billingAddress || "—",
+                  className: "mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink",
+                  span: true,
+                },
+              ]}
             />
-            <dl className="mt-3 ml-auto grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-muted">Subtotal</dt>
-              <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.subtotal)}</dd>
-              {!isZeroDecimal(detail.discountTotal) ? (
-                <>
-                  <dt className="text-muted">Discount</dt>
-                  <dd className="text-right font-mono text-ink tabular-nums">
-                    {formatINR(detail.discountTotal)}
-                  </dd>
-                </>
-              ) : null}
-              <dt className="text-muted">Tax</dt>
-              <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.taxTotal)}</dd>
-              <dt className="font-semibold text-ink">Total</dt>
-              <dd className="text-right font-mono text-base font-semibold text-ink tabular-nums">
-                {formatINR(detail.total)}
-              </dd>
-            </dl>
-          </section>
-
-          <GlassCard as="section" padding="md" className="mb-4">
-            <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Notes &amp; terms</h2>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <h3 className={detailLabel}>Notes</h3>
-                <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-                  {detail.notes || "—"}
-                </p>
-              </div>
-              <div>
-                <h3 className={detailLabel}>Terms</h3>
-                <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-                  {detail.terms || "—"}
-                </p>
-              </div>
-            </div>
           </GlassCard>
+
+          <ProformaItemsTotals detail={detail} itemColumns={itemColumns} dispatchState={dispatchState} />
+
+          <ProformaNotesTermsCard notes={detail.notes} terms={detail.terms} />
         </div>
       );
     }
@@ -868,90 +893,36 @@ export function ProformaDetailPage() {
 
       <GlassCard as="section" padding="md" className="mb-4">
         <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Customer</h2>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <dt className={detailLabel}>Name</dt>
-            <dd className="mt-1 text-sm font-medium text-ink">{detail.customer.name}</dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>Contact person</dt>
-            <dd className="mt-1 text-sm text-ink">{detail.customer.contactPerson || "—"}</dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>Mobile</dt>
-            <dd className="mt-1 font-mono text-xs text-ink">{detail.customer.mobile}</dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>Email</dt>
-            <dd className="mt-1 text-sm break-words text-ink">{detail.customer.email || "—"}</dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>GSTIN</dt>
-            <dd className="mt-1 font-mono text-xs text-ink">{detail.customer.gstin || "—"}</dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>State code</dt>
-            <dd className="mt-1 font-mono text-xs text-ink">{detail.customer.stateCode || "—"}</dd>
-          </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <dt className={detailLabel}>Billing address</dt>
-            <dd className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-              {detail.customer.billingAddress || "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>Dispatch rule</dt>
-            <dd className="mt-1 font-mono text-xs text-ink">
-              {detail.dispatchRule}
-              {detail.dispatchRule === "ADVANCE" && detail.requiredAdvancePct
-                ? ` (${detail.requiredAdvancePct}%)`
-                : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>Issued</dt>
-            <dd className="mt-1 font-mono text-xs text-muted tabular-nums">
-              {formatIST(detail.issuedAt)}
-            </dd>
-          </div>
-          <div>
-            <dt className={detailLabel}>Updated</dt>
-            <dd className="mt-1 font-mono text-xs text-muted tabular-nums">
-              {formatIST(detail.updatedAt)}
-            </dd>
-          </div>
-        </dl>
+        <ProformaFacts
+          facts={[
+            { label: "Name", value: detail.customer.name, className: "mt-1 text-sm font-medium text-ink" },
+            { label: "Contact person", value: detail.customer.contactPerson || "—", className: "mt-1 text-sm text-ink" },
+            { label: "Mobile", value: detail.customer.mobile, className: "mt-1 font-mono text-xs text-ink" },
+            { label: "Email", value: detail.customer.email || "—", className: "mt-1 text-sm break-words text-ink" },
+            { label: "GSTIN", value: detail.customer.gstin || "—", className: "mt-1 font-mono text-xs text-ink" },
+            { label: "State code", value: detail.customer.stateCode || "—", className: "mt-1 font-mono text-xs text-ink" },
+            {
+              label: "Billing address",
+              value: detail.customer.billingAddress || "—",
+              className: "mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink",
+              span: true,
+            },
+            {
+              label: "Dispatch rule",
+              value: `${detail.dispatchRule}${
+                detail.dispatchRule === "ADVANCE" && detail.requiredAdvancePct
+                  ? ` (${detail.requiredAdvancePct}%)`
+                  : ""
+              }`,
+              className: "mt-1 font-mono text-xs text-ink",
+            },
+            { label: "Issued", value: formatIST(detail.issuedAt), className: "mt-1 font-mono text-xs text-muted tabular-nums" },
+            { label: "Updated", value: formatIST(detail.updatedAt), className: "mt-1 font-mono text-xs text-muted tabular-nums" },
+          ]}
+        />
       </GlassCard>
 
-      <section className="mb-6">
-        <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">Items</h2>
-        <DataTable
-          columns={itemColumns}
-          rows={detail.items}
-          rowKey={(item) => item.id}
-          caption="PI items"
-          minWidthClass={dispatchState !== "NONE" ? "min-w-[920px]" : "min-w-[760px]"}
-          empty={<EmptyState title="No items on this PI" />}
-        />
-        <dl className="mt-3 ml-auto grid w-full max-w-xs grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-muted">Subtotal</dt>
-          <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.subtotal)}</dd>
-          {!isZeroDecimal(detail.discountTotal) ? (
-            <>
-              <dt className="text-muted">Discount</dt>
-              <dd className="text-right font-mono text-ink tabular-nums">
-                {formatINR(detail.discountTotal)}
-              </dd>
-            </>
-          ) : null}
-          <dt className="text-muted">Tax</dt>
-          <dd className="text-right font-mono text-ink tabular-nums">{formatINR(detail.taxTotal)}</dd>
-          <dt className="font-semibold text-ink">Total</dt>
-          <dd className="text-right font-mono text-base font-semibold text-ink tabular-nums">
-            {formatINR(detail.total)}
-          </dd>
-        </dl>
-      </section>
+      <ProformaItemsTotals detail={detail} itemColumns={itemColumns} dispatchState={dispatchState} />
 
       <GlassCard as="section" padding="md" className="mb-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -1088,23 +1059,7 @@ export function ProformaDetailPage() {
         </GlassCard>
       ) : null}
 
-      <GlassCard as="section" padding="md" className="mb-4">
-        <h2 className="mb-3 text-[15px] font-semibold tracking-[-0.01em] text-ink">Notes &amp; terms</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <h3 className={detailLabel}>Notes</h3>
-            <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-              {detail.notes || "—"}
-            </p>
-          </div>
-          <div>
-            <h3 className={detailLabel}>Terms</h3>
-            <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-              {detail.terms || "—"}
-            </p>
-          </div>
-        </div>
-      </GlassCard>
+      <ProformaNotesTermsCard notes={detail.notes} terms={detail.terms} />
 
       <section className="mb-6">
         <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">Payments</h2>
@@ -1457,11 +1412,7 @@ function ReviseDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: ()
     setFieldErrors({});
     setFormError(null);
 
-    const localErrors: Record<string, string> = {};
-    const advanceError = validateAdvancePct(dispatchRule, requiredAdvancePct);
-    if (advanceError) localErrors.requiredAdvancePct = advanceError;
-    const itemsError = validateItemDrafts(items);
-    if (itemsError) localErrors.items = itemsError;
+    const localErrors = validateProformaTerms(dispatchRule, requiredAdvancePct, items);
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
       setFormError("Please fix the highlighted fields.");
@@ -1470,11 +1421,7 @@ function ReviseDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: ()
 
     const payload: ProformaReviseInput = {
       reason: nullIfBlank(reason),
-      dispatchRule,
-      requiredAdvancePct: dispatchRule === "ADVANCE" ? nullIfBlank(requiredAdvancePct) : null,
-      notes: nullIfBlank(notes),
-      terms: nullIfBlank(terms),
-      items: items.map(draftToPayload),
+      ...proformaTermsPayload({ dispatchRule, requiredAdvancePct, notes, terms, items }),
     };
 
     setSaving(true);
@@ -1524,56 +1471,24 @@ function ReviseDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: ()
         />
       </FormField>
       <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Dispatch rule" htmlFor="revise-rule" error={fieldErrors.dispatchRule}>
-          <select
-            id="revise-rule"
-            value={dispatchRule}
-            onChange={(event) => setDispatchRule(event.target.value as DispatchRule)}
-            className={selectClass}
-          >
-            {RULE_OPTIONS.map((rule) => (
-              <option key={rule} value={rule}>
-                {rule}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        {dispatchRule === "ADVANCE" ? (
-          <FormField
-            label="Advance %"
-            htmlFor="revise-advance"
-            required
-            error={fieldErrors.requiredAdvancePct}
-            hint="Required when the rule is ADVANCE (0 < pct ≤ 100)."
-          >
-            <input
-              id="revise-advance"
-              type="text"
-              inputMode="decimal"
-              value={requiredAdvancePct}
-              onChange={(event) => setRequiredAdvancePct(event.target.value)}
-              className={inputClass}
-            />
-          </FormField>
-        ) : null}
+        <ProformaDispatchFields
+          idPrefix="revise"
+          dispatchRule={dispatchRule}
+          requiredAdvancePct={requiredAdvancePct}
+          fieldErrors={fieldErrors}
+          onRuleChange={setDispatchRule}
+          onAdvanceChange={setRequiredAdvancePct}
+        />
       </div>
       <ProformaItemsEditor items={items} onChange={setItems} error={fieldErrors.items} disabled={saving} />
-      <FormField label="Notes" htmlFor="revise-notes" error={fieldErrors.notes}>
-        <textarea
-          id="revise-notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          className={textareaClass}
-        />
-      </FormField>
-      <FormField label="Terms" htmlFor="revise-terms" error={fieldErrors.terms}>
-        <textarea
-          id="revise-terms"
-          value={terms}
-          onChange={(event) => setTerms(event.target.value)}
-          className={textareaClass}
-        />
-      </FormField>
+      <ProformaNotesTermsFields
+        idPrefix="revise"
+        notes={notes}
+        terms={terms}
+        fieldErrors={fieldErrors}
+        onNotesChange={setNotes}
+        onTermsChange={setTerms}
+      />
     </FormDrawer>
   );
 }

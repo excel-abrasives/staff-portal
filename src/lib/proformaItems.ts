@@ -1,3 +1,4 @@
+import { nullIfBlank } from "./format";
 import {
   formatPaise,
   formatPercent,
@@ -80,6 +81,45 @@ export function validateAdvancePct(dispatchRule: DispatchRule, requiredAdvancePc
     return "Enter an advance % greater than 0 and at most 100.";
   }
   return null;
+}
+
+/** Local validation shared by the PI draft form and the revise drawer. */
+export function validateProformaTerms(
+  dispatchRule: DispatchRule,
+  requiredAdvancePct: string,
+  items: ProformaItemDraft[],
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const advanceError = validateAdvancePct(dispatchRule, requiredAdvancePct);
+  if (advanceError) errors.requiredAdvancePct = advanceError;
+  const itemsError = validateItemDrafts(items);
+  if (itemsError) errors.items = itemsError;
+  return errors;
+}
+
+export interface ProformaTermsPayload {
+  dispatchRule: DispatchRule;
+  requiredAdvancePct: string | null;
+  notes: string | null;
+  terms: string | null;
+  items: ProformaItemPayload[];
+}
+
+/** Shared dispatch rule, notes, terms and items slice of the PI create/update/revise payload. */
+export function proformaTermsPayload(input: {
+  dispatchRule: DispatchRule;
+  requiredAdvancePct: string;
+  notes: string;
+  terms: string;
+  items: ProformaItemDraft[];
+}): ProformaTermsPayload {
+  return {
+    dispatchRule: input.dispatchRule,
+    requiredAdvancePct: input.dispatchRule === "ADVANCE" ? nullIfBlank(input.requiredAdvancePct) : null,
+    notes: nullIfBlank(input.notes),
+    terms: nullIfBlank(input.terms),
+    items: input.items.map(draftToPayload),
+  };
 }
 
 export function parseSpecText(text: string): Record<string, string> {
