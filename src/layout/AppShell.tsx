@@ -91,6 +91,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Admin",
     items: [
       { to: "/users", label: "Users", permission: "users.manage", icon: UsersIcon },
+      { to: "/transporters", label: "Transporters", permission: "settings.manage", icon: TruckIcon },
       { to: "/settings", label: "Settings", permission: "settings.manage", icon: SlidersIcon },
     ],
   },
@@ -122,6 +123,7 @@ function pageTitle(pathname: string): string {
   if (pathname === "/audit") return "Audit log";
   if (pathname === "/exports") return "Exports";
   if (pathname === "/users") return "Users";
+  if (pathname === "/transporters") return "Transporters";
   if (pathname === "/settings") return "Settings";
   return "Excel Abrasives";
 }

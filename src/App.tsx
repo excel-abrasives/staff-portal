@@ -27,6 +27,7 @@ import { PagesPage } from "./pages/PagesPage";
 import { RedirectsPage } from "./pages/RedirectsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TransportersPage } from "./pages/TransportersPage";
 
 export default function App() {
   return (
@@ -196,6 +197,14 @@ export default function App() {
                   element={
                     <RequirePermission permission="users.manage">
                       <UsersPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/transporters"
+                  element={
+                    <RequirePermission permission="settings.manage">
+                      <TransportersPage />
                     </RequirePermission>
                   }
                 />
