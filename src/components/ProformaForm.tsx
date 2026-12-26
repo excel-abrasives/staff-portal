@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiPatch, apiPost, parseFieldErrors } from "../lib/api";
-import { fetchAllCustomers, customerOptionLabel } from "../lib/customers";
+import { apiPatch, apiPost, fetchAllPages, newIdempotencyKey, parseFieldErrors } from "../lib/api";
+import { customerOptionLabel } from "../lib/customers";
 import { nullIfBlank } from "../lib/format";
-import { decimalOrNull, parseMoneyPaise } from "../lib/money";
 import type {
+  CustomerListItem,
   DispatchRule,
   ProformaDetail,
   ProformaCreateInput,
@@ -15,6 +15,7 @@ import {
   blankItemDraft,
   draftFromDetailItem,
   draftToPayload,
+  validateAdvancePct,
   validateItemDrafts,
   type ProformaItemDraft,
 } from "../lib/proformaItems";
@@ -24,6 +25,7 @@ import { FormField, inputClass, selectClass, textareaClass } from "./FormField";
 import { SectionCard } from "./GlassCard";
 import { SaveIcon } from "./Icons";
 import { ProformaItemsEditor } from "./ProformaItemsEditor";
+import { InlineLoadError } from "./States";
 import { useToast } from "./Toast";
 
 const KNOWN_FIELDS = new Set([
@@ -34,13 +36,6 @@ const KNOWN_FIELDS = new Set([
   "terms",
   "items",
 ]);
-
-function newIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 const RULE_OPTIONS: DispatchRule[] = ["FULL", "ADVANCE", "CREDIT"];
 
@@ -57,7 +52,7 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
 
   const customersQuery = useQuery({
     queryKey: ["customers", "options"],
-    queryFn: ({ signal }) => fetchAllCustomers(signal),
+    queryFn: ({ signal }) => fetchAllPages<CustomerListItem>("/customers", signal),
     staleTime: 60_000,
   });
 
@@ -121,16 +116,8 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
 
     const localErrors: Record<string, string> = {};
     if (!customerId) localErrors.customerId = "Choose a customer.";
-    if (dispatchRule === "ADVANCE") {
-      if (requiredAdvancePct.trim() === "") {
-        localErrors.requiredAdvancePct = "Advance % is required when rule is ADVANCE.";
-      } else {
-        const pct = parseMoneyPaise(requiredAdvancePct);
-        if (pct === null || pct <= 0n || pct > 10000n) {
-          localErrors.requiredAdvancePct = "Enter an advance % greater than 0 and at most 100.";
-        }
-      }
-    }
+    const advanceError = validateAdvancePct(dispatchRule, requiredAdvancePct);
+    if (advanceError) localErrors.requiredAdvancePct = advanceError;
     const itemsError = validateItemDrafts(items);
     if (itemsError) localErrors.items = itemsError;
 
@@ -143,7 +130,7 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
     const shared = {
       customerId: customerId.trim(),
       dispatchRule,
-      requiredAdvancePct: dispatchRule === "ADVANCE" ? decimalOrNull(requiredAdvancePct) : null,
+      requiredAdvancePct: dispatchRule === "ADVANCE" ? nullIfBlank(requiredAdvancePct) : null,
       notes: nullIfBlank(notes),
       terms: nullIfBlank(terms),
       items: items.map(draftToPayload),
@@ -219,16 +206,11 @@ export function ProformaForm({ mode, initial }: ProformaFormProps) {
               ))}
             </select>
             {customersQuery.isError ? (
-              <p className="mt-1 text-xs text-danger">
-                Couldn&apos;t load customers.{" "}
-                <button
-                  type="button"
-                  onClick={() => void customersQuery.refetch()}
-                  className="cursor-pointer underline"
-                >
-                  Retry
-                </button>
-              </p>
+              <InlineLoadError
+                className="mt-1"
+                message="Couldn't load customers."
+                onRetry={() => void customersQuery.refetch()}
+              />
             ) : null}
           </FormField>
 

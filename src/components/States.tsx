@@ -119,6 +119,38 @@ interface EmptyStateProps {
   action?: ReactNode;
 }
 
+/** Inline "Couldn't load … Retry" line for a secondary query inside a form/drawer. */
+export function InlineLoadError({
+  message,
+  onRetry,
+  tone = "danger",
+  className = "",
+  buttonLabel,
+}: {
+  message: ReactNode;
+  onRetry: () => void;
+  tone?: "danger" | "muted";
+  className?: string;
+  /** When set, renders a secondary Button with this label instead of the inline Retry link. */
+  buttonLabel?: string;
+}) {
+  if (buttonLabel) {
+    return (
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        {buttonLabel}
+      </Button>
+    );
+  }
+  return (
+    <p className={`text-xs ${tone === "muted" ? "text-muted" : "text-danger"} ${className}`.trim()}>
+      {message}{" "}
+      <button type="button" onClick={onRetry} className="cursor-pointer underline">
+        Retry
+      </button>
+    </p>
+  );
+}
+
 export function EmptyState({ title, message, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">

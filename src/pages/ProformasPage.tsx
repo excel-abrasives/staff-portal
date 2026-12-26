@@ -1,18 +1,20 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { apiErrorMessage, apiGet } from "../lib/api";
+import { apiErrorMessage, apiGet, fetchAllPages } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { customerOptionLabel, fetchAllCustomers } from "../lib/customers";
+import { customerOptionLabel } from "../lib/customers";
 import { formatIST } from "../lib/format";
 import { formatINR } from "../lib/money";
-import type { Paged, ProformaListItem } from "../lib/types";
+import type { CustomerListItem, Paged, ProformaListItem } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { DataTable, type Column } from "../components/DataTable";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { FilterTabs } from "../components/FilterTabs";
 import { inputClass, selectClass } from "../components/FormField";
 import { PlusIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 
 const STATUS_FILTERS: { value: "" | "DRAFT" | "ISSUED" | "CANCELLED"; label: string }[] = [
@@ -56,7 +58,7 @@ export function ProformasPage() {
 
   const customersQuery = useQuery({
     queryKey: ["customers", "options"],
-    queryFn: ({ signal }) => fetchAllCustomers(signal),
+    queryFn: ({ signal }) => fetchAllPages<CustomerListItem>("/customers", signal),
     staleTime: 60_000,
   });
   const customers = customersQuery.data ?? [];
@@ -162,30 +164,12 @@ export function ProformasPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div
-          role="group"
-          aria-label="Filter PIs by status"
-          className="flex flex-wrap gap-1 rounded-control border border-border bg-surface p-1"
-        >
-          {STATUS_FILTERS.map((filter) => {
-            const active = status === filter.value;
-            return (
-              <button
-                key={filter.value || "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => updateParam("status", filter.value)}
-                className={`h-8 cursor-pointer rounded-control px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
-                  active
-                    ? "bg-primary text-on-primary"
-                    : "text-muted hover:bg-surface-2 hover:text-ink"
-                }`}
-              >
-                {filter.label}
-              </button>
-            );
-          })}
-        </div>
+        <FilterTabs
+          ariaLabel="Filter PIs by status"
+          options={STATUS_FILTERS}
+          value={status}
+          onChange={(value) => updateParam("status", value)}
+        />
 
         <div className="w-full sm:w-64">
           <label htmlFor="proformas-customer" className="sr-only">
@@ -241,12 +225,13 @@ export function ProformasPage() {
           </Button>
         ) : null}
 
-        {!query.isLoading && !query.isError ? (
-          <p className="font-mono text-[11px] text-muted">
-            Showing <span className="tabular-nums">{items.length}</span> PI{items.length === 1 ? "" : "s"}
-            {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
-          </p>
-        ) : null}
+        <ListCount
+          loading={query.isLoading}
+          error={query.isError}
+          count={items.length}
+          hasNextPage={Boolean(query.hasNextPage)}
+          nouns={{ one: "PI", many: "PIs" }}
+        />
       </div>
 
       {customersQuery.isError ? (
@@ -309,30 +294,14 @@ export function ProformasPage() {
               />
             }
           />
-          {query.isFetchNextPageError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn&apos;t load more PIs — {apiErrorMessage(query.error)}
-              </ErrorBanner>
-            </div>
-          ) : query.hasNextPage ? (
-            <div className="mt-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          ) : null}
+          <PagedListFooter
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            hasNextPage={Boolean(query.hasNextPage)}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={() => void query.fetchNextPage()}
+            subject="PIs"
+          />
         </>
       )}
     </div>

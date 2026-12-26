@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, isApiErrorStatus } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatIST } from "../lib/format";
-import { formatINR, formatPercent, parseQtyMilli } from "../lib/money";
+import { formatINR, parseQtyMilli } from "../lib/money";
 import { firstAllowedPath } from "../lib/permissions";
+import { ruleLabel } from "../lib/proformaItems";
 import type {
   DispatchItem,
   DispatchWaitingItem,
@@ -25,13 +26,6 @@ import {
 } from "../components/States";
 
 const DISPATCH_PERMISSION_LABEL = "dispatch.mark or proformas.view_all";
-
-function ruleLabel(proforma: ProformaDetail): string {
-  if (proforma.dispatchRule === "ADVANCE" && proforma.requiredAdvancePct) {
-    return `ADVANCE ${formatPercent(proforma.requiredAdvancePct)}`;
-  }
-  return proforma.dispatchRule;
-}
 
 function DispatchStateCell({ proforma }: { proforma: ProformaDetail }) {
   if (proforma.dispatchState !== "PARTIAL") {

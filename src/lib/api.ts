@@ -1,3 +1,5 @@
+import type { Paged } from "./types";
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -198,6 +200,29 @@ export function apiGet<T>(
     signal,
     skipAuthRedirect: options.skipAuthRedirect,
   });
+}
+
+/** New `Idempotency-Key` header value for a create/claim mutation. */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/** Fetch every page of a cursor-paginated list endpoint (`?limit=100`). */
+export async function fetchAllPages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | null | undefined;
+  for (let page = 0; page < 50; page += 1) {
+    const params = new URLSearchParams({ limit: "100" });
+    if (cursor) params.set("cursor", cursor);
+    const res = await apiGet<Paged<T>>(`${path}?${params.toString()}`, signal);
+    items.push(...res.items);
+    if (!res.nextCursor) break;
+    cursor = res.nextCursor;
+  }
+  return items;
 }
 
 export function apiPost<T>(

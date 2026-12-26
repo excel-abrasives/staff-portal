@@ -745,25 +745,6 @@ export interface PaymentCreateInput {
   paidOn: string;
 }
 
-export interface Payment {
-  id: string;
-  proformaId: string;
-  piNo: string | null;
-  customerId: string;
-  customerName: string;
-  amount: string;
-  mode: PaymentMode;
-  reference: string | null;
-  paidOn: string;
-  source: string;
-  status: string;
-  createdBy: { id: string; name: string } | null;
-  approvedBy: { id: string; name: string } | null;
-  decidedAt: string | null;
-  rejectionReason: string | null;
-  createdAt: string;
-}
-
 export interface PaymentRow {
   id: string;
   proformaId: string;

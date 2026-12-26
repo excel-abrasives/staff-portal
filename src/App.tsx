@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./lib/auth";
+import { ROUTE_PERMISSIONS } from "./lib/permissions";
 import { ToastProvider } from "./components/Toast";
 import { RequireAnyPermission, RequireAuth, RequirePermission } from "./components/RouteGuards";
 import { AppShell } from "./layout/AppShell";
@@ -43,7 +44,7 @@ export default function App() {
                 <Route
                   path="/customers"
                   element={
-                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                    <RequireAnyPermission permissions={ROUTE_PERMISSIONS.customers.anyPermission}>
                       <CustomersPage />
                     </RequireAnyPermission>
                   }
@@ -51,7 +52,7 @@ export default function App() {
                 <Route
                   path="/customers/import"
                   element={
-                    <RequirePermission permission="data.import">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.customerImport.permission}>
                       <CustomersImportPage />
                     </RequirePermission>
                   }
@@ -59,7 +60,7 @@ export default function App() {
                 <Route
                   path="/customers/:id"
                   element={
-                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                    <RequireAnyPermission permissions={ROUTE_PERMISSIONS.customers.anyPermission}>
                       <CustomerDetailPage />
                     </RequireAnyPermission>
                   }
@@ -67,7 +68,7 @@ export default function App() {
                 <Route
                   path="/proformas"
                   element={
-                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                    <RequireAnyPermission permissions={ROUTE_PERMISSIONS.proformas.anyPermission}>
                       <ProformasPage />
                     </RequireAnyPermission>
                   }
@@ -75,7 +76,7 @@ export default function App() {
                 <Route
                   path="/proformas/new"
                   element={
-                    <RequirePermission permission="sales.work">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.proformaCreate.permission}>
                       <ProformaEditorPage />
                     </RequirePermission>
                   }
@@ -83,7 +84,7 @@ export default function App() {
                 <Route
                   path="/proformas/:id"
                   element={
-                    <RequireAnyPermission permissions={["sales.work", "proformas.view_all"]}>
+                    <RequireAnyPermission permissions={ROUTE_PERMISSIONS.proformas.anyPermission}>
                       <ProformaDetailPage />
                     </RequireAnyPermission>
                   }
@@ -91,7 +92,7 @@ export default function App() {
                 <Route
                   path="/approvals"
                   element={
-                    <RequirePermission permission="payments.approve">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.approvals.permission}>
                       <ApprovalsPage />
                     </RequirePermission>
                   }
@@ -99,7 +100,7 @@ export default function App() {
                 <Route
                   path="/dispatch"
                   element={
-                    <RequireAnyPermission permissions={["dispatch.mark", "proformas.view_all"]}>
+                    <RequireAnyPermission permissions={ROUTE_PERMISSIONS.dispatch.anyPermission}>
                       <DispatchPage />
                     </RequireAnyPermission>
                   }
@@ -107,7 +108,7 @@ export default function App() {
                 <Route
                   path="/visits"
                   element={
-                    <RequireAnyPermission permissions={["sales.work", "visits.view_all"]}>
+                    <RequireAnyPermission permissions={ROUTE_PERMISSIONS.visits.anyPermission}>
                       <VisitsPage />
                     </RequireAnyPermission>
                   }
@@ -115,7 +116,7 @@ export default function App() {
                 <Route
                   path="/audit"
                   element={
-                    <RequirePermission permission="reports.export">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.audit.permission}>
                       <AuditPage />
                     </RequirePermission>
                   }
@@ -123,7 +124,7 @@ export default function App() {
                 <Route
                   path="/exports"
                   element={
-                    <RequirePermission permission="reports.export">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.exports.permission}>
                       <ExportsPage />
                     </RequirePermission>
                   }
@@ -131,7 +132,7 @@ export default function App() {
                 <Route
                   path="/products"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.products.permission}>
                       <ProductsPage />
                     </RequirePermission>
                   }
@@ -139,7 +140,7 @@ export default function App() {
                 <Route
                   path="/products/new"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.products.permission}>
                       <ProductEditorPage />
                     </RequirePermission>
                   }
@@ -147,7 +148,7 @@ export default function App() {
                 <Route
                   path="/products/:id"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.products.permission}>
                       <ProductEditorPage />
                     </RequirePermission>
                   }
@@ -155,7 +156,7 @@ export default function App() {
                 <Route
                   path="/categories"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.categories.permission}>
                       <CategoriesPage />
                     </RequirePermission>
                   }
@@ -163,7 +164,7 @@ export default function App() {
                 <Route
                   path="/industries"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.industries.permission}>
                       <IndustriesPage />
                     </RequirePermission>
                   }
@@ -171,7 +172,7 @@ export default function App() {
                 <Route
                   path="/enquiries"
                   element={
-                    <RequirePermission permission="enquiries.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.enquiries.permission}>
                       <EnquiriesPage />
                     </RequirePermission>
                   }
@@ -179,7 +180,7 @@ export default function App() {
                 <Route
                   path="/pages"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.pages.permission}>
                       <PagesPage />
                     </RequirePermission>
                   }
@@ -187,7 +188,7 @@ export default function App() {
                 <Route
                   path="/redirects"
                   element={
-                    <RequirePermission permission="products.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.redirects.permission}>
                       <RedirectsPage />
                     </RequirePermission>
                   }
@@ -195,7 +196,7 @@ export default function App() {
                 <Route
                   path="/users"
                   element={
-                    <RequirePermission permission="users.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.users.permission}>
                       <UsersPage />
                     </RequirePermission>
                   }
@@ -203,7 +204,7 @@ export default function App() {
                 <Route
                   path="/transporters"
                   element={
-                    <RequirePermission permission="settings.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.transporters.permission}>
                       <TransportersPage />
                     </RequirePermission>
                   }
@@ -211,7 +212,7 @@ export default function App() {
                 <Route
                   path="/settings"
                   element={
-                    <RequirePermission permission="settings.manage">
+                    <RequirePermission permission={ROUTE_PERMISSIONS.settings.permission}>
                       <SettingsPage />
                     </RequirePermission>
                   }

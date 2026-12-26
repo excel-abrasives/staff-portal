@@ -3,6 +3,7 @@ import { fetchTransporters, type ContactDraft } from "../lib/customers";
 import type { TransporterRef } from "../lib/types";
 import { FieldError } from "./ErrorBanner";
 import { FormField, inputClass, selectClass } from "./FormField";
+import { InlineLoadError } from "./States";
 
 interface ContactsFieldsProps {
   idPrefix: string;
@@ -201,16 +202,7 @@ export function PreferredTransportField({
         </select>
       </FormField>
       {query.isError ? (
-        <p className="text-xs text-danger">
-          Couldn&apos;t load transporters.{" "}
-          <button
-            type="button"
-            onClick={() => void query.refetch()}
-            className="cursor-pointer underline"
-          >
-            Retry
-          </button>
-        </p>
+        <InlineLoadError message="Couldn't load transporters." onRetry={() => void query.refetch()} />
       ) : null}
     </div>
   );

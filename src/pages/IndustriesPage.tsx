@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, parseFieldErrors } from "../lib/api";
+import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, fetchAllPages, parseFieldErrors } from "../lib/api";
 import { nullIfBlank, numberFromInput } from "../lib/format";
-import { fetchAllProducts } from "../lib/hooks";
 import { useConfirmAction } from "../lib/useConfirmAction";
 import type { Industry, Paged, ProductListItem } from "../lib/types";
 import { Button } from "../components/Button";
@@ -33,7 +32,7 @@ export function IndustriesPage() {
   });
   const productsQuery = useQuery({
     queryKey: ["admin-industries-products"],
-    queryFn: ({ signal }) => fetchAllProducts(signal),
+    queryFn: ({ signal }) => fetchAllPages<ProductListItem>("/admin/products", signal),
   });
 
   const industries = query.data?.items ?? [];
@@ -372,13 +371,14 @@ function IndustryDrawer({
         ) : productsError ? (
           <ErrorBanner
             className="text-xs"
-            message={`Couldn't load products: ${productsError}`}
             action={
               <Button variant="secondary" size="sm" onClick={onRetryProducts}>
                 Retry
               </Button>
             }
-          />
+          >
+            Couldn&apos;t load products: {productsError}
+          </ErrorBanner>
         ) : products.length === 0 ? (
           <p className="text-xs text-muted">No products exist yet.</p>
         ) : filteredProducts.length === 0 ? (

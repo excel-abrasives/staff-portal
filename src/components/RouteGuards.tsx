@@ -56,7 +56,7 @@ export function RequireAnyPermission({
   permissions: required,
   children,
 }: {
-  permissions: string[];
+  permissions: readonly string[];
   children: ReactNode;
 }) {
   const { hasPermission, permissions } = useAuth();

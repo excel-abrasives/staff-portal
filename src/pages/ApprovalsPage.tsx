@@ -18,10 +18,10 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
-import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
 import { FormField, textareaClass } from "../components/FormField";
 import { PageHeader } from "../components/PageHeader";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
 import type { QueryClient } from "@tanstack/react-query";
@@ -285,13 +285,14 @@ export function ApprovalsPage() {
         subtitle="Payment claims raised by execs and the customer payment link. Approving updates the ledger and dispatch gate."
       />
 
-      {!query.isLoading && !query.isError ? (
-        <p className="mb-3 font-mono text-[11px] text-muted">
-          Showing <span className="tabular-nums">{items.length}</span> claim
-          {items.length === 1 ? "" : "s"}
-          {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
-        </p>
-      ) : null}
+      <ListCount
+        loading={query.isLoading}
+        error={query.isError}
+        count={items.length}
+        hasNextPage={Boolean(query.hasNextPage)}
+        nouns={{ one: "claim", many: "claims" }}
+        className="mb-3"
+      />
 
       {query.isLoading ? (
         <LoadingSkeleton label="Loading payment claims…" />
@@ -317,30 +318,14 @@ export function ApprovalsPage() {
               />
             }
           />
-          {query.isFetchNextPageError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn&apos;t load more claims — {apiErrorMessage(query.error)}
-              </ErrorBanner>
-            </div>
-          ) : query.hasNextPage ? (
-            <div className="mt-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          ) : null}
+          <PagedListFooter
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            hasNextPage={Boolean(query.hasNextPage)}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={() => void query.fetchNextPage()}
+            subject="claims"
+          />
         </>
       )}
 

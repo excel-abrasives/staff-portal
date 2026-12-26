@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { canSeePermission } from "../lib/permissions";
+import { ROUTE_PERMISSIONS, canSeePermission } from "../lib/permissions";
 import type { DashboardCounts } from "../lib/types";
 import { buttonClass } from "../components/buttonStyles";
 import { GlassCard } from "../components/GlassCard";
@@ -15,19 +15,19 @@ const STAT_CARDS: {
   label: string;
   to: string;
   permission?: string;
-  anyPermission?: string[];
+  anyPermission?: readonly string[];
 }[] = [
-  { key: "todayPis", label: "Today's PIs", to: "/proformas", anyPermission: ["sales.work", "proformas.view_all"] },
-  { key: "awaitingApproval", label: "Awaiting approval", to: "/approvals", permission: "payments.approve" },
+  { key: "todayPis", label: "Today's PIs", to: "/proformas", ...ROUTE_PERMISSIONS.proformas },
+  { key: "awaitingApproval", label: "Awaiting approval", to: "/approvals", ...ROUTE_PERMISSIONS.approvals },
+  { key: "dispatchQueue", label: "Dispatch queue", to: "/dispatch", ...ROUTE_PERMISSIONS.dispatch },
+  { key: "visitsToday", label: "Visits today", to: "/visits", ...ROUTE_PERMISSIONS.visits },
+  { key: "newEnquiries", label: "New enquiries", to: "/enquiries", ...ROUTE_PERMISSIONS.enquiries },
   {
-    key: "dispatchQueue",
-    label: "Dispatch queue",
-    to: "/dispatch",
-    anyPermission: ["dispatch.mark", "proformas.view_all"],
+    key: "myDrafts",
+    label: "My drafts",
+    to: "/proformas?status=DRAFT",
+    ...ROUTE_PERMISSIONS.proformas,
   },
-  { key: "visitsToday", label: "Visits today", to: "/visits", anyPermission: ["sales.work", "visits.view_all"] },
-  { key: "newEnquiries", label: "New enquiries", to: "/enquiries", permission: "enquiries.manage" },
-  { key: "myDrafts", label: "My drafts", to: "/proformas?status=DRAFT", anyPermission: ["sales.work", "proformas.view_all"] },
 ];
 
 export function DashboardPage() {

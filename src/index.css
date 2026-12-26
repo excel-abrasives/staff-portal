@@ -3,28 +3,19 @@
 @theme {
   /* Public-site brand palette — canonical values */
   --color-ink: #0e0f13;
-  --color-ink-2: #14151b;
   --color-panel: #1b1c23;
-  --color-panel-2: #23242c;
   --color-line: #32333d;
 
   --color-paper: #f0f0e9;
-  --color-paper-2: #e6e7dd;
-  --color-paper-line: #c9cabf;
-  --color-ink-paper: #121216;
-  --color-mute-paper: #57584f;
 
   --color-chalk: #f6f6f1;
   --color-mute: #a8a89f;
   --color-mute-2: #808079;
 
   --color-signal: #fff41f;
-  --color-signal-bright: #fff41f;
   --color-signal-ink: #6a6000;
-  --color-signal-deep: #e8dc00;
 
   --color-danger-bright: #ff8a6a;
-  --color-danger-ink: #b0300f;
 
   /* Portal semantic tokens — light "paper" working surface */
   --color-bg: #f0f0e9;
@@ -38,7 +29,6 @@
 
   --color-primary: #fff41f;
   --color-primary-hover: #e8dc00;
-  --color-primary-soft: #f6f1c2;
   --color-on-primary: #0e0f13;
   --color-focus: #121216;
 
@@ -56,7 +46,6 @@
 
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   /*
    * Radius system (portal):
@@ -86,7 +75,6 @@
   --color-muted: #a8a89f;
   --color-primary: #fff41f;
   --color-primary-hover: #e8dc00;
-  --color-primary-soft: rgb(255 244 31 / 0.12);
   --color-focus: #fff41f;
   --color-success: #8fd19e;
   --color-success-soft: rgb(143 209 158 / 0.12);
@@ -185,10 +173,6 @@
     text-transform: uppercase;
   }
 
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
-
   /* Paper canvas with grid + soft washes (login panel, shared with portal shell). */
   .portal-canvas {
     background-color: var(--color-bg);
@@ -231,10 +215,6 @@
       rgb(255 255 255 / 0) 48%,
       rgb(255 255 255 / 0.28) 100%
     );
-  }
-
-  .glass-panel--no-sheen::before {
-    display: none;
   }
 
   /* Nested inner card on a glass panel: lower blur, no heavy nested stack. */
@@ -287,7 +267,6 @@
   --pv-muted-2: #62727d;
   --pv-chalk: #f4f7f4;
   --pv-signal: #ffe100;
-  --pv-signal-deep: #f2d400;
   --pv-signal-ink: #6b5a00;
   --pv-link: #1c5d8c;
   background: var(--pv-paper);

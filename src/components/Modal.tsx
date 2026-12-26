@@ -8,17 +8,9 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  maxWidthClass?: string;
 }
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-  footer,
-  maxWidthClass = "max-w-md",
-}: ModalProps) {
+export function Modal({ open, onClose, title, children, footer }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useDialogFocus(open, panelRef, onClose);
@@ -38,7 +30,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-[20px] border border-white/80 bg-white/85 text-ink shadow-[0_24px_60px_-24px_rgba(14,15,19,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl backdrop-saturate-[1.4] focus:outline-none`}
+        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[20px] border border-white/80 bg-white/85 text-ink shadow-[0_24px_60px_-24px_rgba(14,15,19,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl backdrop-saturate-[1.4] focus:outline-none"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/60 px-5 py-3">
           <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.01em] text-ink">

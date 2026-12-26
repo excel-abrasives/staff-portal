@@ -21,6 +21,7 @@ import { fieldLabelClass, inputClass } from "../components/FormField";
 import { DownloadIcon } from "../components/Icons";
 import { GlassCard } from "../components/GlassCard";
 import { PageHeader } from "../components/PageHeader";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import {
   EmptyState,
   ErrorState,
@@ -460,13 +461,13 @@ export function VisitsPage() {
             Clear filters
           </Button>
         ) : null}
-        {!query.isLoading && !query.isError ? (
-          <p className="font-mono text-[11px] text-muted">
-            Showing <span className="tabular-nums">{items.length}</span> visit
-            {items.length === 1 ? "" : "s"}
-            {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
-          </p>
-        ) : null}
+        <ListCount
+          loading={query.isLoading}
+          error={query.isError}
+          count={items.length}
+          hasNextPage={Boolean(query.hasNextPage)}
+          nouns={{ one: "visit", many: "visits" }}
+        />
       </div>
 
       {exportError ? <ErrorBanner className="mb-4">{exportError}</ErrorBanner> : null}
@@ -517,30 +518,14 @@ export function VisitsPage() {
               />
             }
           />
-          {query.isFetchNextPageError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn&apos;t load more visits — {apiErrorMessage(query.error)}
-              </ErrorBanner>
-            </div>
-          ) : query.hasNextPage ? (
-            <div className="mt-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          ) : null}
+          <PagedListFooter
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            hasNextPage={Boolean(query.hasNextPage)}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={() => void query.fetchNextPage()}
+            subject="visits"
+          />
         </>
       )}
 

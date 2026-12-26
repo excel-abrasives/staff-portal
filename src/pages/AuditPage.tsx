@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { apiErrorMessage, apiGet } from "../lib/api";
+import { apiGet } from "../lib/api";
 import { formatIST } from "../lib/format";
 import { roleLabel } from "../lib/permissions";
 import { useDebouncedValue } from "../lib/hooks";
@@ -8,10 +8,10 @@ import type { AuditLogItem, Paged } from "../lib/types";
 import { Button } from "../components/Button";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
-import { ErrorBanner } from "../components/ErrorBanner";
 import { fieldLabelClass, inputClass } from "../components/FormField";
 import { GlassCard } from "../components/GlassCard";
 import { PageHeader } from "../components/PageHeader";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 
 export function AuditPage() {
@@ -219,13 +219,13 @@ export function AuditPage() {
               Clear filters
             </Button>
           ) : null}
-          {!query.isLoading && !query.isError ? (
-            <p className="font-mono text-[11px] text-muted">
-              Showing <span className="tabular-nums">{items.length}</span>{" "}
-              {items.length === 1 ? "entry" : "entries"}
-              {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
-            </p>
-          ) : null}
+          <ListCount
+            loading={query.isLoading}
+            error={query.isError}
+            count={items.length}
+            hasNextPage={Boolean(query.hasNextPage)}
+            nouns={{ one: "entry", many: "entries" }}
+          />
         </div>
       </GlassCard>
 
@@ -260,30 +260,14 @@ export function AuditPage() {
               />
             }
           />
-          {query.isFetchNextPageError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn&apos;t load more audit entries — {apiErrorMessage(query.error)}
-              </ErrorBanner>
-            </div>
-          ) : query.hasNextPage ? (
-            <div className="mt-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          ) : null}
+          <PagedListFooter
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            hasNextPage={Boolean(query.hasNextPage)}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={() => void query.fetchNextPage()}
+            subject="audit entries"
+          />
         </>
       )}
 

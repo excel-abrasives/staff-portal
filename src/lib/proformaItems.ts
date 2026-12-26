@@ -1,5 +1,12 @@
-import { formatPaise, lineTotalPaise, parseMoneyPaise, parseQtyMilli, taxPaise } from "./money";
-import type { ProformaItem, ProformaItemPayload } from "./types";
+import {
+  formatPaise,
+  formatPercent,
+  lineTotalPaise,
+  parseMoneyPaise,
+  parseQtyMilli,
+  taxPaise,
+} from "./money";
+import type { DispatchRule, ProformaItem, ProformaItemPayload } from "./types";
 
 export interface ProformaItemDraft {
   key: string;
@@ -36,18 +43,43 @@ export function blankItemDraft(): ProformaItemDraft {
   };
 }
 
-function specValueToText(value: unknown): string {
+/** Render one spec value as text (objects/arrays as JSON). */
+export function specValueText(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value === null || value === undefined) return "";
   return JSON.stringify(value);
 }
 
+/** Flatten a PI item spec object into ordered [key, rendered value] pairs. */
+export function specEntries(spec: unknown): [string, string][] {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return [];
+  return Object.entries(spec as Record<string, unknown>).map(([key, value]) => [key, specValueText(value)]);
+}
+
 export function specToText(spec: Record<string, unknown> | null | undefined): string {
-  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return "";
-  return Object.entries(spec)
-    .map(([key, value]) => `${key}: ${specValueToText(value)}`)
+  return specEntries(spec)
+    .map(([key, value]) => `${key}: ${value}`)
     .join("\n");
+}
+
+/** Human label for a PI's dispatch rule: "ADVANCE 50.00%" / "FULL" / "CREDIT". */
+export function ruleLabel(proforma: { dispatchRule: DispatchRule; requiredAdvancePct: string | null }): string {
+  if (proforma.dispatchRule === "ADVANCE" && proforma.requiredAdvancePct) {
+    return `ADVANCE ${formatPercent(proforma.requiredAdvancePct)}`;
+  }
+  return proforma.dispatchRule;
+}
+
+/** Error message for the ADVANCE rule's percentage, or null when valid / not required. */
+export function validateAdvancePct(dispatchRule: DispatchRule, requiredAdvancePct: string): string | null {
+  if (dispatchRule !== "ADVANCE") return null;
+  if (requiredAdvancePct.trim() === "") return "Advance % is required when rule is ADVANCE.";
+  const pct = parseMoneyPaise(requiredAdvancePct);
+  if (pct === null || pct <= 0n || pct > 10000n) {
+    return "Enter an advance % greater than 0 and at most 100.";
+  }
+  return null;
 }
 
 export function parseSpecText(text: string): Record<string, string> {

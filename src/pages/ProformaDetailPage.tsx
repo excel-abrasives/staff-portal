@@ -8,6 +8,7 @@ import {
   apiPost,
   isAmbiguousApiError,
   isApiErrorStatus,
+  newIdempotencyKey,
   parseFieldErrors,
 } from "../lib/api";
 import { formatDateOnly, todayIstDate } from "../lib/date";
@@ -15,7 +16,6 @@ import { useAuth } from "../lib/auth";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
 import {
-  decimalOrNull,
   formatINR,
   formatPercent,
   isZeroDecimal,
@@ -26,6 +26,8 @@ import { downloadProformaPdf, proformaPdfFilename, type ProformaPdfData } from "
 import {
   draftFromDetailItem,
   draftToPayload,
+  specEntries,
+  validateAdvancePct,
   validateItemDrafts,
   type ProformaItemDraft,
 } from "../lib/proformaItems";
@@ -52,7 +54,7 @@ import { DispatchDrawer } from "../components/DispatchDrawer";
 import { Drawer } from "../components/Drawer";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
-import { FormField, inputClass, selectClass, textareaClass } from "../components/FormField";
+import { FormField, detailLabelClass as detailLabel, inputClass, selectClass, textareaClass } from "../components/FormField";
 import { GlassCard } from "../components/GlassCard";
 import {
   ArrowUpRightIcon,
@@ -67,8 +69,6 @@ import { ProformaForm } from "../components/ProformaForm";
 import { ProformaItemsEditor } from "../components/ProformaItemsEditor";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
-
-const detailLabel = "font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase";
 
 const RULE_OPTIONS: DispatchRule[] = ["FULL", "ADVANCE", "CREDIT"];
 const PAYMENT_MODES: PaymentMode[] = ["UPI", "NEFT", "RTGS", "CASH", "CHEQUE"];
@@ -87,13 +87,6 @@ const SHARE_FIELDS = new Set(["channel", "recipient", "shareSheet"]);
 const PAYMENT_FIELDS = new Set(["proformaId", "amount", "mode", "reference", "paidOn"]);
 
 type ActiveDrawer = "whatsapp" | "email" | "revise" | "claim" | "cancel" | null;
-
-function newIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function invalidateAfterProformaChange(
   queryClient: QueryClient,
@@ -146,18 +139,6 @@ function buildPdfData(detail: ProformaDetail, company: PublicSiteInfo["company"]
     notes: detail.notes,
     terms: detail.terms,
   };
-}
-
-function specEntries(spec: unknown): [string, string][] {
-  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return [];
-  return Object.entries(spec as Record<string, unknown>).map(([key, value]) => {
-    let rendered: string;
-    if (typeof value === "string") rendered = value;
-    else if (typeof value === "number" || typeof value === "boolean") rendered = String(value);
-    else if (value === null || value === undefined) rendered = "";
-    else rendered = JSON.stringify(value);
-    return [key, rendered];
-  });
 }
 
 export function ProformaDetailPage() {
@@ -1477,16 +1458,8 @@ function ReviseDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: ()
     setFormError(null);
 
     const localErrors: Record<string, string> = {};
-    if (dispatchRule === "ADVANCE") {
-      if (requiredAdvancePct.trim() === "") {
-        localErrors.requiredAdvancePct = "Advance % is required when rule is ADVANCE.";
-      } else {
-        const pct = parseMoneyPaise(requiredAdvancePct);
-        if (pct === null || pct <= 0n || pct > 10000n) {
-          localErrors.requiredAdvancePct = "Enter an advance % greater than 0 and at most 100.";
-        }
-      }
-    }
+    const advanceError = validateAdvancePct(dispatchRule, requiredAdvancePct);
+    if (advanceError) localErrors.requiredAdvancePct = advanceError;
     const itemsError = validateItemDrafts(items);
     if (itemsError) localErrors.items = itemsError;
     if (Object.keys(localErrors).length > 0) {
@@ -1498,7 +1471,7 @@ function ReviseDrawer({ detail, onClose }: { detail: ProformaDetail; onClose: ()
     const payload: ProformaReviseInput = {
       reason: nullIfBlank(reason),
       dispatchRule,
-      requiredAdvancePct: dispatchRule === "ADVANCE" ? decimalOrNull(requiredAdvancePct) : null,
+      requiredAdvancePct: dispatchRule === "ADVANCE" ? nullIfBlank(requiredAdvancePct) : null,
       notes: nullIfBlank(notes),
       terms: nullIfBlank(terms),
       items: items.map(draftToPayload),

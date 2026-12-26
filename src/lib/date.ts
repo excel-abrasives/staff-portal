@@ -5,16 +5,40 @@ const istDateFormatter = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
 });
 
+const istPartsFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+/** Current date/time parts in IST (`hour` normalised from "24" to "00"). */
+function istNowParts(): { year: string; month: string; day: string; hour: string; minute: string } {
+  const parts = istPartsFormatter.formatToParts(new Date());
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const rawHour = get("hour");
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: rawHour === "24" ? "00" : rawHour,
+    minute: get("minute"),
+  };
+}
+
 /** Today's calendar date in IST as `YYYY-MM-DD` (for date-only inputs and APIs). */
 export function todayIstDate(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  const { year, month, day } = istNowParts();
+  return `${year}-${month}-${day}`;
+}
+
+/** Current instant as a `datetime-local` value in IST (`YYYY-MM-DDTHH:mm`). */
+export function nowIstLocalInput(): string {
+  const { year, month, day, hour, minute } = istNowParts();
+  return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
 /** Format a `YYYY-MM-DD` date-only value as `dd MMM yyyy` without inventing a time. */

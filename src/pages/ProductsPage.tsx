@@ -9,11 +9,11 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { DataTable, type Column } from "../components/DataTable";
-import { ErrorBanner } from "../components/ErrorBanner";
 import { GlassCard } from "../components/GlassCard";
 import { ImagePreview } from "../components/ImageInput";
 import { IconInput, selectClass } from "../components/FormField";
 import { PlusIcon, SearchIcon } from "../components/Icons";
+import { ListCount, LoadMoreButton, LoadMoreError } from "../components/PagedListFooter";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { PageHeader } from "../components/PageHeader";
 import { useToast } from "../components/Toast";
@@ -294,31 +294,27 @@ export function ProductsPage() {
           />
           {productsQuery.isFetchNextPageError ? (
             <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void productsQuery.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn&apos;t load more products — {apiErrorMessage(productsQuery.error)}
-              </ErrorBanner>
+              <LoadMoreError
+                subject="products"
+                error={productsQuery.error}
+                onRetry={() => void productsQuery.fetchNextPage()}
+              />
             </div>
           ) : (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="font-mono text-[11px] text-muted">
-                Loaded <span className="tabular-nums">{items.length}</span> product{items.length === 1 ? "" : "s"}
-                {!productsQuery.hasNextPage && items.length > 0 ? " — end of list" : ""}
-              </p>
+              <ListCount
+                loading={productsQuery.isLoading}
+                error={productsQuery.isError}
+                count={items.length}
+                hasNextPage={Boolean(productsQuery.hasNextPage)}
+                nouns={{ one: "product", many: "products" }}
+                verb="Loaded"
+              />
               {productsQuery.hasNextPage ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={productsQuery.isFetchingNextPage}
-                  onClick={() => void productsQuery.fetchNextPage()}
-                >
-                  {productsQuery.isFetchingNextPage ? "Loading…" : "Load more"}
-                </Button>
+                <LoadMoreButton
+                  isFetchingNextPage={productsQuery.isFetchingNextPage}
+                  onFetchNextPage={() => void productsQuery.fetchNextPage()}
+                />
               ) : null}
             </div>
           )}

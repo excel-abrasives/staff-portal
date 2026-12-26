@@ -9,10 +9,11 @@ import {
   parseFieldErrors,
 } from "../lib/api";
 import { fetchTransporters } from "../lib/customers";
-import { parseIstLocalDateTime } from "../lib/date";
+import { nowIstLocalInput, parseIstLocalDateTime } from "../lib/date";
 import { nullIfBlank } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
-import { formatINR, formatPercent, parseQtyMilli } from "../lib/money";
+import { formatINR, parseQtyMilli } from "../lib/money";
+import { ruleLabel, specEntries } from "../lib/proformaItems";
 import type {
   Customer,
   DispatchItem,
@@ -23,6 +24,7 @@ import type {
 import { FieldError } from "./ErrorBanner";
 import { FormDrawer } from "./FormDrawer";
 import { FormField, inputClass, selectClass, textareaClass } from "./FormField";
+import { InlineLoadError } from "./States";
 import { useToast } from "./Toast";
 
 const DISPATCH_FIELDS = new Set([
@@ -34,41 +36,10 @@ const DISPATCH_FIELDS = new Set([
   "items",
 ]);
 
-/** Current instant as a `datetime-local` value in IST (`YYYY-MM-DDTHH:mm`). */
-function nowIstLocalInput(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  const rawHour = get("hour");
-  const hour = rawHour === "24" ? "00" : rawHour;
-  return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}`;
-}
-
-function ruleLabel(proforma: ProformaDetail): string {
-  if (proforma.dispatchRule === "ADVANCE" && proforma.requiredAdvancePct) {
-    return `ADVANCE ${formatPercent(proforma.requiredAdvancePct)}`;
-  }
-  return proforma.dispatchRule;
-}
-
-function specValueText(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (value === null || value === undefined) return "";
-  return JSON.stringify(value);
-}
-
+/** Spec lines joined for the dispatch line summary ("key: value · …"). */
 function specSummary(spec: unknown): string {
-  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return "";
-  return Object.entries(spec as Record<string, unknown>)
-    .map(([key, value]) => `${key}: ${specValueText(value)}`.trim())
+  return specEntries(spec)
+    .map(([key, value]) => `${key}: ${value}`.trim())
     .filter((entry) => entry !== "")
     .join(" · ");
 }
@@ -453,28 +424,17 @@ export function DispatchDrawer({
           </select>
         </FormField>
         {transportersQuery.isError ? (
-          <p className="text-xs text-danger">
-            Couldn&apos;t load transporters.{" "}
-            <button
-              type="button"
-              onClick={() => void transportersQuery.refetch()}
-              className="cursor-pointer underline"
-            >
-              Retry
-            </button>
-          </p>
+          <InlineLoadError
+            message="Couldn't load transporters."
+            onRetry={() => void transportersQuery.refetch()}
+          />
         ) : null}
         {customerQuery.isError ? (
-          <p className="text-xs text-muted">
-            Couldn&apos;t load the customer&apos;s preferred transport — choose one manually.{" "}
-            <button
-              type="button"
-              onClick={() => void customerQuery.refetch()}
-              className="cursor-pointer underline"
-            >
-              Retry
-            </button>
-          </p>
+          <InlineLoadError
+            tone="muted"
+            message="Couldn't load the customer's preferred transport — choose one manually."
+            onRetry={() => void customerQuery.refetch()}
+          />
         ) : null}
         {preferredInactive && preferredTransport ? (
           <p className="text-xs text-muted">

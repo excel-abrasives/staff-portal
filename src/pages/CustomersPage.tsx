@@ -2,9 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  apiErrorMessage,
   apiGet,
   apiPost,
+  newIdempotencyKey,
   parseFieldErrors,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -16,7 +16,7 @@ import {
 } from "../lib/customers";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { useDebouncedValue } from "../lib/hooks";
-import { decimalOrNull, formatPercent } from "../lib/money";
+import { formatPercent } from "../lib/money";
 import type {
   CustomerCreateInput,
   CustomerCreateResult,
@@ -29,8 +29,8 @@ import { Button } from "../components/Button";
 import { ContactsFields, PreferredTransportField } from "../components/ContactsFields";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDisclosure } from "../components/Disclosure";
-import { ErrorBanner } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
+import { FilterTabs } from "../components/FilterTabs";
 import {
   FormField,
   IconInput,
@@ -40,7 +40,8 @@ import {
 } from "../components/FormField";
 import { PlusIcon, SearchIcon, UploadIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
-import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
+import { EmptyState, InlineLoadError, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
 
 const TERMS_FIELDS = [
@@ -79,13 +80,6 @@ const CUSTOMER_FIELDS = new Set([
   "isActive",
   "ownerId",
 ]);
-
-function newIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 export function CustomersPage() {
   const navigate = useNavigate();
@@ -281,30 +275,12 @@ export function CustomersPage() {
             icon={<SearchIcon className="h-4 w-4" />}
           />
         </div>
-        <div
-          role="group"
-          aria-label="Filter customers by status"
-          className="flex flex-wrap gap-1 rounded-control border border-border bg-surface p-1"
-        >
-          {ACTIVE_FILTERS.map((filter) => {
-            const active = activeFilter === filter.value;
-            return (
-              <button
-                key={filter.value || "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setActiveFilter(filter.value)}
-                className={`h-8 cursor-pointer rounded-control px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
-                  active
-                    ? "bg-primary text-on-primary"
-                    : "text-muted hover:bg-surface-2 hover:text-ink"
-                }`}
-              >
-                {filter.label}
-              </button>
-            );
-          })}
-        </div>
+        <FilterTabs
+          ariaLabel="Filter customers by status"
+          options={ACTIVE_FILTERS}
+          value={activeFilter}
+          onChange={setActiveFilter}
+        />
         {canAssign ? (
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <label htmlFor="customers-owner-filter" className="sr-only">
@@ -326,19 +302,21 @@ export function CustomersPage() {
               ))}
             </select>
             {executivesQuery.isError ? (
-              <Button variant="secondary" size="sm" onClick={() => void executivesQuery.refetch()}>
-                Retry owners
-              </Button>
+              <InlineLoadError
+                buttonLabel="Retry owners"
+                onRetry={() => void executivesQuery.refetch()}
+                message="Couldn't load sales executives."
+              />
             ) : null}
           </div>
         ) : null}
-        {!query.isLoading && !query.isError ? (
-          <p className="font-mono text-[11px] text-muted">
-            Showing <span className="tabular-nums">{items.length}</span> customer
-            {items.length === 1 ? "" : "s"}
-            {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
-          </p>
-        ) : null}
+        <ListCount
+          loading={query.isLoading}
+          error={query.isError}
+          count={items.length}
+          hasNextPage={Boolean(query.hasNextPage)}
+          nouns={{ one: "customer", many: "customers" }}
+        />
       </div>
 
       {query.isLoading ? (
@@ -398,30 +376,14 @@ export function CustomersPage() {
               />
             }
           />
-          {query.isFetchNextPageError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn't load more customers — {apiErrorMessage(query.error)}
-              </ErrorBanner>
-            </div>
-          ) : query.hasNextPage ? (
-            <div className="mt-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          ) : null}
+          <PagedListFooter
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            hasNextPage={Boolean(query.hasNextPage)}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={() => void query.fetchNextPage()}
+            subject="customers"
+          />
         </>
       )}
 
@@ -517,8 +479,8 @@ function CustomerCreateDrawer({
       gstin: nullIfBlank(gstin),
       pan: nullIfBlank(pan),
       dispatchRule,
-      advancePctDefault: dispatchRule === "ADVANCE" ? decimalOrNull(advancePctDefault) : null,
-      creditLimit: decimalOrNull(creditLimit),
+      advancePctDefault: dispatchRule === "ADVANCE" ? nullIfBlank(advancePctDefault) : null,
+      creditLimit: nullIfBlank(creditLimit),
       creditDays: creditDays.trim() === "" ? null : Number(creditDays),
       notes: nullIfBlank(notes),
       preferredTransportId: preferredTransportId === "" ? null : preferredTransportId,
@@ -664,16 +626,11 @@ function CustomerCreateDrawer({
             </select>
           </FormField>
           {executivesQuery.isError ? (
-            <p className="mt-1 text-xs text-danger">
-              Couldn&apos;t load sales executives.{" "}
-              <button
-                type="button"
-                onClick={() => void executivesQuery.refetch()}
-                className="cursor-pointer underline"
-              >
-                Retry
-              </button>
-            </p>
+            <InlineLoadError
+              className="mt-1"
+              message="Couldn't load sales executives."
+              onRetry={() => void executivesQuery.refetch()}
+            />
           ) : null}
         </div>
       ) : null}

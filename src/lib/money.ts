@@ -2,7 +2,7 @@
  * Format an API money string as Indian rupees without converting to a JS float.
  * Blank, non-decimal or non-string values render "—".
  */
-export function formatINR(value: string | number | null | undefined): string {
+export function formatINR(value: string | null | undefined): string {
   if (typeof value !== "string") return "—";
   const trimmed = value.trim();
   if (trimmed === "") return "—";
@@ -47,12 +47,6 @@ export function isZeroDecimal(value: string | null | undefined): boolean {
   if (trimmed === "") return true;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) && parsed === 0;
-}
-
-/** Trimmed decimal input string, or null when the input is blank. */
-export function decimalOrNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
 }
 
 /**

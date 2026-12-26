@@ -10,7 +10,10 @@ import { Button } from "../components/Button";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { FilterTabs } from "../components/FilterTabs";
+import { detailLabelClass as detailLabel } from "../components/FormField";
 import { PageHeader } from "../components/PageHeader";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
 
@@ -94,34 +97,20 @@ export function EnquiriesPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div
-          role="group"
-          aria-label="Filter enquiries by status"
-          className="flex flex-wrap gap-1 rounded-control border border-border bg-surface p-1"
-        >
-          {TABS.map((tab) => {
-            const active = status === tab.value;
-            return (
-              <button
-                key={tab.value || "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStatus(tab.value)}
-                className={`h-8 cursor-pointer rounded-control px-3 font-mono text-[10px] font-medium tracking-[0.08em] uppercase transition-colors duration-150 ${
-                  active
-                    ? "bg-primary text-on-primary"
-                    : "text-muted hover:bg-surface-2 hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="font-mono text-[11px] text-muted">
-          Loaded <span className="tabular-nums">{items.length}</span> enquir{items.length === 1 ? "y" : "ies"}
-          {!query.hasNextPage && items.length > 0 ? " — end of list" : ""}
-        </p>
+        <FilterTabs
+          ariaLabel="Filter enquiries by status"
+          options={TABS}
+          value={status}
+          onChange={setStatus}
+        />
+        <ListCount
+          loading={query.isLoading}
+          error={query.isError}
+          count={items.length}
+          hasNextPage={Boolean(query.hasNextPage)}
+          nouns={{ one: "enquiry", many: "enquiries" }}
+          verb="Loaded"
+        />
       </div>
 
       {query.isLoading ? (
@@ -161,30 +150,14 @@ export function EnquiriesPage() {
               />
             }
           />
-          {query.isFetchNextPageError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                action={
-                  <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Couldn&apos;t load more enquiries — {apiErrorMessage(query.error)}
-              </ErrorBanner>
-            </div>
-          ) : query.hasNextPage ? (
-            <div className="mt-3">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          ) : null}
+          <PagedListFooter
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            hasNextPage={Boolean(query.hasNextPage)}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={() => void query.fetchNextPage()}
+            subject="enquiries"
+          />
         </>
       )}
 
@@ -199,7 +172,6 @@ export function EnquiriesPage() {
   );
 }
 
-const detailLabel = "font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase";
 const detailLink = "font-medium text-ink underline decoration-border underline-offset-2 transition-colors hover:decoration-ink";
 
 function EnquiryDrawer({ enquiryId, onClose }: { enquiryId: string; onClose: () => void }) {

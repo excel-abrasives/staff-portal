@@ -26,7 +26,7 @@ import { FormField, inputClass, selectClass } from "../components/FormField";
 import { GlassCard, SectionCard } from "../components/GlassCard";
 import { DownloadIcon, UploadIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
-import { EmptyState, ForbiddenState } from "../components/States";
+import { EmptyState, ForbiddenState, InlineLoadError } from "../components/States";
 import { useToast } from "../components/Toast";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -461,16 +461,11 @@ export function CustomersImportPage() {
                         </select>
                       </FormField>
                       {executivesQuery.isError ? (
-                        <p className="mt-1 text-xs text-danger">
-                          Couldn&apos;t load sales executives.{" "}
-                          <button
-                            type="button"
-                            onClick={() => void executivesQuery.refetch()}
-                            className="cursor-pointer underline"
-                          >
-                            Retry
-                          </button>
-                        </p>
+                        <InlineLoadError
+                          className="mt-1"
+                          message="Couldn't load sales executives."
+                          onRetry={() => void executivesQuery.refetch()}
+                        />
                       ) : null}
                     </div>
                   ) : execForbidden ? (

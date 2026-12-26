@@ -22,6 +22,10 @@ export const textareaClass = `${inputClass} min-h-24 resize-y`;
 export const fieldLabelClass =
   "mb-1 block font-mono text-[10px] font-medium tracking-[0.1em] text-muted uppercase";
 
+/** Detail-view definition label (`dt`/`h3`) shared by detail screens. */
+export const detailLabelClass =
+  "font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase";
+
 interface FormFieldContextValue {
   invalid: boolean;
   required: boolean;

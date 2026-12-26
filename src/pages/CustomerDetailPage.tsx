@@ -16,9 +16,10 @@ import {
   validateContactDrafts,
   type ContactDraft,
 } from "../lib/customers";
+import { formatDateOnly } from "../lib/date";
 import { formatIST, nullIfBlank } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
-import { decimalOrNull, formatINR, formatPercent, isZeroDecimal } from "../lib/money";
+import { formatINR, formatPercent, isZeroDecimal } from "../lib/money";
 import type {
   Customer,
   CustomerDetail,
@@ -42,6 +43,7 @@ import { FormDrawer } from "../components/FormDrawer";
 import {
   CheckboxField,
   FormField,
+  detailLabelClass as detailLabel,
   inputClass,
   selectClass,
   textareaClass,
@@ -49,10 +51,9 @@ import {
 import { GlassCard } from "../components/GlassCard";
 import { SaveIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
+import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import { EmptyState, LoadingSkeleton, QueryErrorState } from "../components/States";
 import { useToast } from "../components/Toast";
-
-const detailLabel = "font-mono text-[10px] font-medium tracking-[0.12em] text-muted uppercase";
 
 const TERMS_FIELDS = [
   "dispatchRule",
@@ -85,20 +86,6 @@ const CUSTOMER_FIELDS = new Set([
   "isActive",
   "ownerId",
 ]);
-
-const ledgerDateFormatter = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-
-/** Ledger dates are plain `YYYY-MM-DD` calendar dates; format them without inventing a time. */
-function formatLedgerDate(date: string): string {
-  const parsed = new Date(`${date}T00:00:00+05:30`);
-  if (Number.isNaN(parsed.getTime())) return date;
-  return ledgerDateFormatter.format(parsed);
-}
 
 interface CustomerLocationState {
   duplicates?: CustomerDuplicate[];
@@ -167,7 +154,7 @@ export function CustomerDetailPage() {
       key: "date",
       header: "Date",
       className: "whitespace-nowrap font-mono text-xs text-muted tabular-nums",
-      cell: (entry) => formatLedgerDate(entry.date),
+      cell: (entry) => formatDateOnly(entry.date),
     },
     {
       key: "type",
@@ -519,12 +506,14 @@ export function CustomerDetailPage() {
           <section className="mt-6">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">PIs</h2>
-              {!proformasQuery.isLoading && !proformasQuery.isError && proformas.length > 0 ? (
-                <span className="font-mono text-[11px] text-muted tabular-nums">
-                  Loaded {proformas.length}
-                  {!proformasQuery.hasNextPage ? " — end of list" : ""}
-                </span>
-              ) : null}
+              <ListCount
+                loading={proformasQuery.isLoading}
+                error={proformasQuery.isError}
+                count={proformas.length}
+                hasNextPage={Boolean(proformasQuery.hasNextPage)}
+                verb="Loaded"
+                minCount={1}
+              />
             </div>
             {proformasQuery.isLoading ? (
               <LoadingSkeleton label="Loading proformas…" />
@@ -551,34 +540,14 @@ export function CustomerDetailPage() {
                     />
                   }
                 />
-                {proformasQuery.isFetchNextPageError ? (
-                  <div className="mt-3">
-                    <ErrorBanner
-                      action={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => void proformasQuery.fetchNextPage()}
-                        >
-                          Retry
-                        </Button>
-                      }
-                    >
-                      Couldn't load more PIs — {apiErrorMessage(proformasQuery.error)}
-                    </ErrorBanner>
-                  </div>
-                ) : proformasQuery.hasNextPage ? (
-                  <div className="mt-3">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      loading={proformasQuery.isFetchingNextPage}
-                      onClick={() => void proformasQuery.fetchNextPage()}
-                    >
-                      {proformasQuery.isFetchingNextPage ? "Loading…" : "Load more"}
-                    </Button>
-                  </div>
-                ) : null}
+                <PagedListFooter
+                  isFetchNextPageError={proformasQuery.isFetchNextPageError}
+                  error={proformasQuery.error}
+                  hasNextPage={Boolean(proformasQuery.hasNextPage)}
+                  isFetchingNextPage={proformasQuery.isFetchingNextPage}
+                  fetchNextPage={() => void proformasQuery.fetchNextPage()}
+                  subject="PIs"
+                />
               </>
             )}
           </section>
@@ -586,12 +555,14 @@ export function CustomerDetailPage() {
           <section className="mt-6">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Visits</h2>
-              {!visitsQuery.isLoading && !visitsQuery.isError && visits.length > 0 ? (
-                <span className="font-mono text-[11px] text-muted tabular-nums">
-                  Loaded {visits.length}
-                  {!visitsQuery.hasNextPage ? " — end of list" : ""}
-                </span>
-              ) : null}
+              <ListCount
+                loading={visitsQuery.isLoading}
+                error={visitsQuery.isError}
+                count={visits.length}
+                hasNextPage={Boolean(visitsQuery.hasNextPage)}
+                verb="Loaded"
+                minCount={1}
+              />
             </div>
             {visitsQuery.isLoading ? (
               <LoadingSkeleton label="Loading visits…" />
@@ -616,34 +587,14 @@ export function CustomerDetailPage() {
                     />
                   }
                 />
-                {visitsQuery.isFetchNextPageError ? (
-                  <div className="mt-3">
-                    <ErrorBanner
-                      action={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => void visitsQuery.fetchNextPage()}
-                        >
-                          Retry
-                        </Button>
-                      }
-                    >
-                      Couldn't load more visits — {apiErrorMessage(visitsQuery.error)}
-                    </ErrorBanner>
-                  </div>
-                ) : visitsQuery.hasNextPage ? (
-                  <div className="mt-3">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      loading={visitsQuery.isFetchingNextPage}
-                      onClick={() => void visitsQuery.fetchNextPage()}
-                    >
-                      {visitsQuery.isFetchingNextPage ? "Loading…" : "Load more"}
-                    </Button>
-                  </div>
-                ) : null}
+                <PagedListFooter
+                  isFetchNextPageError={visitsQuery.isFetchNextPageError}
+                  error={visitsQuery.error}
+                  hasNextPage={Boolean(visitsQuery.hasNextPage)}
+                  isFetchingNextPage={visitsQuery.isFetchingNextPage}
+                  fetchNextPage={() => void visitsQuery.fetchNextPage()}
+                  subject="visits"
+                />
               </>
             )}
           </section>
@@ -911,11 +862,11 @@ function CustomerEditDrawer({
     const nextPan = nullIfBlank(pan);
     if (nextPan !== (customer.pan ?? null)) payload.pan = nextPan;
     if (dispatchRule !== customer.dispatchRule) payload.dispatchRule = dispatchRule;
-    const nextAdvance = dispatchRule === "ADVANCE" ? decimalOrNull(advancePctDefault) : null;
+    const nextAdvance = dispatchRule === "ADVANCE" ? nullIfBlank(advancePctDefault) : null;
     if (nextAdvance !== (customer.advancePctDefault ?? null)) {
       payload.advancePctDefault = nextAdvance;
     }
-    const nextCreditLimit = decimalOrNull(creditLimit);
+    const nextCreditLimit = nullIfBlank(creditLimit);
     if (nextCreditLimit !== (customer.creditLimit ?? null)) payload.creditLimit = nextCreditLimit;
     const nextCreditDays = creditDays.trim() === "" ? null : Number(creditDays);
     if (nextCreditDays !== (customer.creditDays ?? null)) payload.creditDays = nextCreditDays;

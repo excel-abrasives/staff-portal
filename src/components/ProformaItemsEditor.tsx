@@ -9,6 +9,7 @@ import { Button } from "./Button";
 import { FieldError } from "./ErrorBanner";
 import { inputClass, selectClass, textareaClass } from "./FormField";
 import { MinusIcon, PlusIcon, SearchIcon } from "./Icons";
+import { InlineLoadError } from "./States";
 
 interface ProformaItemsEditorProps {
   items: ProformaItemDraft[];
@@ -255,16 +256,11 @@ function ItemRow({
             {productsQuery.isLoading ? (
               <p className="mt-1 text-xs text-muted">Loading products…</p>
             ) : productsQuery.isError ? (
-              <p className="mt-1 text-xs text-danger">
-                Couldn&apos;t load products.{" "}
-                <button
-                  type="button"
-                  onClick={() => void productsQuery.refetch()}
-                  className="cursor-pointer underline"
-                >
-                  Retry
-                </button>
-              </p>
+              <InlineLoadError
+                className="mt-1"
+                message="Couldn't load products."
+                onRetry={() => void productsQuery.refetch()}
+              />
             ) : null}
           </div>
         </div>
@@ -297,16 +293,11 @@ function ItemRow({
               ))}
             </select>
             {detailQuery.isError ? (
-              <p className="mt-1 text-xs text-danger">
-                Couldn&apos;t load variants.{" "}
-                <button
-                  type="button"
-                  onClick={() => void detailQuery.refetch()}
-                  className="cursor-pointer underline"
-                >
-                  Retry
-                </button>
-              </p>
+              <InlineLoadError
+                className="mt-1"
+                message="Couldn't load variants."
+                onRetry={() => void detailQuery.refetch()}
+              />
             ) : null}
           </div>
           <div className="min-w-0">

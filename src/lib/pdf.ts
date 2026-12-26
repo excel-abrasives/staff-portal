@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { formatIstDateOnly } from "./date";
-import { isZeroDecimal } from "./money";
+import { formatINR, isZeroDecimal } from "./money";
+import { specEntries } from "./proformaItems";
 
 export interface ProformaPdfData {
   company: {
@@ -133,23 +134,9 @@ function fitLine(raw: string, font: PDFFont, size: number, maxWidth: number): st
   return `${safe.slice(0, end)}...`;
 }
 
-function formatMoneyDisplay(value: string | null | undefined): string {
-  if (value === null || value === undefined || value.trim() === "") return "Rs. 0.00";
-  const num = Number(value);
-  if (!Number.isFinite(num)) return `Rs. ${pdfSafe(value)}`;
-  return `Rs. ${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function specLines(spec: Record<string, unknown> | null | undefined): string[] {
-  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return [];
-  return Object.entries(spec).map(([key, value]) => {
-    let rendered: string;
-    if (typeof value === "string") rendered = value;
-    else if (typeof value === "number" || typeof value === "boolean") rendered = String(value);
-    else if (value === null || value === undefined) rendered = "";
-    else rendered = JSON.stringify(value);
-    return `${key}: ${rendered}`;
-  });
+/** Format an API money string for the PDF (blank/null → "Rs. 0.00"; ₹ mapped by pdfSafe). */
+function pdfMoney(value: string | null | undefined): string {
+  return formatINR(value?.trim() ? value : "0").replace("₹", "Rs. ");
 }
 
 export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uint8Array> {
@@ -307,8 +294,8 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
   data.items.forEach((item, index) => {
     const nameLines = wrapText(item.itemName, bold, 9.5, descWidth);
     const specWrapped: string[] = [];
-    for (const line of specLines(item.spec)) {
-      specWrapped.push(...wrapText(line, regular, 8, descWidth));
+    for (const [key, value] of specEntries(item.spec)) {
+      specWrapped.push(...wrapText(`${key}: ${value}`, regular, 8, descWidth));
     }
     const rowHeight = Math.max(22, 8 + nameLines.length * 11.5 + specWrapped.length * 9.5 + 4);
     if (y - rowHeight < CONTENT_BOTTOM) {
@@ -328,8 +315,8 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
     const firstBaseline = top - 12;
     draw(String(index + 1), numX, firstBaseline, 9, regular);
     draw(fitLine(`${item.qty} ${item.unit}`, regular, 9, qtyWidth), qtyX, firstBaseline, 9, regular);
-    drawRight(formatMoneyDisplay(item.rate), rateRight, firstBaseline, 9, regular);
-    drawRight(formatMoneyDisplay(item.lineTotal), amountRight, firstBaseline, 9, regular);
+    drawRight(pdfMoney(item.rate), rateRight, firstBaseline, 9, regular);
+    drawRight(pdfMoney(item.lineTotal), amountRight, firstBaseline, 9, regular);
     page.drawLine({
       start: { x: MARGIN, y: top - rowHeight },
       end: { x: PAGE_W - MARGIN, y: top - rowHeight },
@@ -357,7 +344,7 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
     const size = row.strong ? 11.5 : 10;
     const font = row.strong ? bold : regular;
     drawRight(row.label, totalsLabelRight, y, size, font);
-    drawRight(formatMoneyDisplay(row.value), amountRight, y, size, font);
+    drawRight(pdfMoney(row.value), amountRight, y, size, font);
     y -= row.strong ? 18 : 16;
   }
 

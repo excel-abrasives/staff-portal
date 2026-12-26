@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { canSeePermission, roleLabel } from "../lib/permissions";
+import { ROUTE_PERMISSIONS, canSeePermission, roleLabel } from "../lib/permissions";
 import { useDialogFocus } from "../lib/useDialogFocus";
 import { useLogout } from "../lib/useLogout";
 import type { Session } from "../lib/types";
@@ -37,7 +37,7 @@ interface NavItem {
   /** Required permission flag; omit for always-visible items. */
   permission?: string;
   /** Visible when the user has any one of these permission flags. */
-  anyPermission?: string[];
+  anyPermission?: readonly string[];
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
 }
@@ -46,53 +46,33 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Website",
     items: [
-      { to: "/", label: "Dashboard", icon: GridIcon, end: true },
-      { to: "/products", label: "Products", permission: "products.manage", icon: BoxIcon },
-      { to: "/categories", label: "Categories", permission: "products.manage", icon: LayersIcon },
-      { to: "/industries", label: "Industries", permission: "products.manage", icon: FactoryIcon },
-      { to: "/enquiries", label: "Enquiries", permission: "enquiries.manage", icon: InboxIcon },
-      { to: "/pages", label: "Pages", permission: "products.manage", icon: FileTextIcon },
-      { to: "/redirects", label: "Redirects", permission: "products.manage", icon: RedirectIcon },
+      { to: "/", label: "Dashboard", ...ROUTE_PERMISSIONS.dashboard, icon: GridIcon, end: true },
+      { to: "/products", label: "Products", ...ROUTE_PERMISSIONS.products, icon: BoxIcon },
+      { to: "/categories", label: "Categories", ...ROUTE_PERMISSIONS.categories, icon: LayersIcon },
+      { to: "/industries", label: "Industries", ...ROUTE_PERMISSIONS.industries, icon: FactoryIcon },
+      { to: "/enquiries", label: "Enquiries", ...ROUTE_PERMISSIONS.enquiries, icon: InboxIcon },
+      { to: "/pages", label: "Pages", ...ROUTE_PERMISSIONS.pages, icon: FileTextIcon },
+      { to: "/redirects", label: "Redirects", ...ROUTE_PERMISSIONS.redirects, icon: RedirectIcon },
     ],
   },
   {
     label: "Sales",
     items: [
-      {
-        to: "/customers",
-        label: "Customers",
-        anyPermission: ["sales.work", "proformas.view_all"],
-        icon: UsersIcon,
-      },
-      {
-        to: "/proformas",
-        label: "PIs",
-        anyPermission: ["sales.work", "proformas.view_all"],
-        icon: FileTextIcon,
-      },
-      { to: "/approvals", label: "Payment approvals", permission: "payments.approve", icon: CheckIcon },
-      {
-        to: "/dispatch",
-        label: "Dispatch",
-        anyPermission: ["dispatch.mark", "proformas.view_all"],
-        icon: TruckIcon,
-      },
-      {
-        to: "/visits",
-        label: "Visits",
-        anyPermission: ["sales.work", "visits.view_all"],
-        icon: MapPinIcon,
-      },
-      { to: "/audit", label: "Audit", permission: "reports.export", icon: ShieldIcon },
-      { to: "/exports", label: "Exports", permission: "reports.export", icon: DownloadIcon },
+      { to: "/customers", label: "Customers", ...ROUTE_PERMISSIONS.customers, icon: UsersIcon },
+      { to: "/proformas", label: "PIs", ...ROUTE_PERMISSIONS.proformas, icon: FileTextIcon },
+      { to: "/approvals", label: "Payment approvals", ...ROUTE_PERMISSIONS.approvals, icon: CheckIcon },
+      { to: "/dispatch", label: "Dispatch", ...ROUTE_PERMISSIONS.dispatch, icon: TruckIcon },
+      { to: "/visits", label: "Visits", ...ROUTE_PERMISSIONS.visits, icon: MapPinIcon },
+      { to: "/audit", label: "Audit", ...ROUTE_PERMISSIONS.audit, icon: ShieldIcon },
+      { to: "/exports", label: "Exports", ...ROUTE_PERMISSIONS.exports, icon: DownloadIcon },
     ],
   },
   {
     label: "Admin",
     items: [
-      { to: "/users", label: "Users", permission: "users.manage", icon: UsersIcon },
-      { to: "/transporters", label: "Transporters", permission: "settings.manage", icon: TruckIcon },
-      { to: "/settings", label: "Settings", permission: "settings.manage", icon: SlidersIcon },
+      { to: "/users", label: "Users", ...ROUTE_PERMISSIONS.users, icon: UsersIcon },
+      { to: "/transporters", label: "Transporters", ...ROUTE_PERMISSIONS.transporters, icon: TruckIcon },
+      { to: "/settings", label: "Settings", ...ROUTE_PERMISSIONS.settings, icon: SlidersIcon },
     ],
   },
 ];

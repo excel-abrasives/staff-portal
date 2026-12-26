@@ -14,21 +14,6 @@ export const ALL_PERMISSIONS = [
   "sales.work",
 ] as const;
 
-export const PERMISSION_LABELS: Record<string, string> = {
-  "products.manage": "Manage website catalogue (products, categories, industries, pages, redirects)",
-  "enquiries.manage": "Manage enquiries",
-  "settings.manage": "Manage settings",
-  "users.manage": "Manage users & permissions",
-  "payments.approve": "Approve payment claims",
-  "dispatch.mark": "Mark PIs dispatched",
-  "reports.export": "Export reports & view audit log",
-  "proformas.view_all": "View all proformas & customers",
-  "visits.view_all": "View all field visits",
-  "customers.assign": "Assign or reassign customers to sales executives",
-  "data.import": "Import customer data from spreadsheets",
-  "sales.work": "Work the sales desk (create/edit customers, PIs, payment claims, visits)",
-};
-
 export const PERMISSION_MESSAGES: Record<string, string> = {
   "products.manage": "Add and edit the website catalogue — products, categories, industries, pages and redirects",
   "enquiries.manage": "Read and update website enquiries",
@@ -94,15 +79,36 @@ export function firstAllowedPath(permissions: string[]): string {
   return match ? match.to : "/";
 }
 
-export function permissionLabel(flag: string): string {
-  return PERMISSION_LABELS[flag] ?? flag;
+/** Shared nav/dashboard/route visibility rule: single permission and/or any-of permission list. */
+export interface PermissionRule {
+  permission?: string;
+  anyPermission?: readonly string[];
 }
 
-/** Shared nav/dashboard visibility rule: single permission and/or any-of permission list. */
-export function canSeePermission(
-  permissions: string[],
-  rule: { permission?: string; anyPermission?: string[] },
-): boolean {
+/** Single source of truth for route, nav and dashboard-card permission gates (D-53). */
+export const ROUTE_PERMISSIONS = {
+  dashboard: {},
+  customers: { anyPermission: ["sales.work", "proformas.view_all"] },
+  customerImport: { permission: "data.import" },
+  proformas: { anyPermission: ["sales.work", "proformas.view_all"] },
+  proformaCreate: { permission: "sales.work" },
+  approvals: { permission: "payments.approve" },
+  dispatch: { anyPermission: ["dispatch.mark", "proformas.view_all"] },
+  visits: { anyPermission: ["sales.work", "visits.view_all"] },
+  audit: { permission: "reports.export" },
+  exports: { permission: "reports.export" },
+  products: { permission: "products.manage" },
+  categories: { permission: "products.manage" },
+  industries: { permission: "products.manage" },
+  enquiries: { permission: "enquiries.manage" },
+  pages: { permission: "products.manage" },
+  redirects: { permission: "products.manage" },
+  users: { permission: "users.manage" },
+  transporters: { permission: "settings.manage" },
+  settings: { permission: "settings.manage" },
+} as const satisfies Record<string, PermissionRule>;
+
+export function canSeePermission(permissions: string[], rule: PermissionRule): boolean {
   if (rule.permission && !permissions.includes(rule.permission)) return false;
   if (rule.anyPermission && !rule.anyPermission.some((flag) => permissions.includes(flag))) return false;
   return true;

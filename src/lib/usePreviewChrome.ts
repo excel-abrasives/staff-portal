@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiGet } from "./api";
-import { fetchAllProducts } from "./hooks";
+import { apiGet, fetchAllPages } from "./api";
 import type { ProductListItem } from "./types";
 
 export interface PreviewSiteCompany {
@@ -38,7 +37,7 @@ export function usePreviewChrome(): PreviewChrome {
   });
   const productsQuery = useQuery({
     queryKey: ["preview-product-list"],
-    queryFn: ({ signal }) => fetchAllProducts(signal),
+    queryFn: ({ signal }) => fetchAllPages<ProductListItem>("/admin/products", signal),
     staleTime: 60_000,
   });
   return {
