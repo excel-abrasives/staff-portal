@@ -11,12 +11,10 @@ import { ErrorBanner, FieldError } from "../components/ErrorBanner";
 import { FormDrawer } from "../components/FormDrawer";
 import { GlassCard } from "../components/GlassCard";
 import { CheckboxField, FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
-import { EyeIcon, HashIcon, ImageIcon, PlusIcon, SaveIcon, SearchIcon, TrashIcon } from "../components/Icons";
+import { HashIcon, ImageIcon, PlusIcon, SaveIcon, SearchIcon, TrashIcon } from "../components/Icons";
 import { ImagePreview, ImageUploadButton } from "../components/ImageInput";
 import { PageHeader } from "../components/PageHeader";
-import { PublicSitePreview } from "../components/PublicSitePreview";
-import { IndustryPreview } from "../components/PublicPreviews";
-import { usePreviewChrome } from "../lib/usePreviewChrome";
+import { PublicSiteLink } from "../components/PublicSiteLink";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
 
@@ -157,7 +155,6 @@ export function IndustriesPage() {
         <IndustryDrawer
           key={drawer.mode === "edit" ? drawer.industry.id : "create"}
           industry={drawer.mode === "edit" ? drawer.industry : null}
-          industriesCount={industries.length}
           products={products}
           productsLoading={productsQuery.isLoading}
           productsError={productsQuery.isError ? apiErrorMessage(productsQuery.error) : null}
@@ -187,7 +184,6 @@ export function IndustriesPage() {
 
 function IndustryDrawer({
   industry,
-  industriesCount,
   products,
   productsLoading,
   productsError,
@@ -196,7 +192,6 @@ function IndustryDrawer({
   onSaved,
 }: {
   industry: Industry | null;
-  industriesCount: number;
   products: ProductListItem[];
   productsLoading: boolean;
   productsError: string | null;
@@ -205,7 +200,6 @@ function IndustryDrawer({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const chrome = usePreviewChrome();
   const [name, setName] = useState(industry?.name ?? "");
   const [description, setDescription] = useState(industry?.description ?? "");
   const [image, setImage] = useState(industry?.image ?? "");
@@ -216,7 +210,6 @@ function IndustryDrawer({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
 
   const filteredProducts = products.filter((product) => {
     const query = productFilter.trim().toLowerCase();
@@ -260,10 +253,6 @@ function IndustryDrawer({
     }
   };
 
-  const previewProductNames = productIds
-    .map((id) => products.find((product) => product.id === id)?.name)
-    .filter((value): value is string => Boolean(value));
-
   return (
     <>
       <FormDrawer
@@ -278,15 +267,7 @@ function IndustryDrawer({
         submitIcon={
           industry ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />
         }
-        footerExtra={
-          <Button
-            variant="secondary"
-            icon={<EyeIcon className="h-4 w-4 shrink-0" />}
-            onClick={() => setPreviewOpen(true)}
-          >
-            Preview
-          </Button>
-        }
+        footerExtra={industry ? <PublicSiteLink path={`/industries#${industry.slug}`} /> : undefined}
       >
       <FormField label="Name" htmlFor="industry-name" required error={fieldErrors.name}>
         <input id="industry-name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
@@ -398,22 +379,6 @@ function IndustryDrawer({
         )}
       </div>
       </FormDrawer>
-
-      {previewOpen ? (
-        <PublicSitePreview
-          open={previewOpen}
-          onClose={() => setPreviewOpen(false)}
-          title={name.trim() || "New industry"}
-          livePath={industry ? `/industries#${industry.slug}` : null}
-          liveUnavailableNote={industry ? null : "Save the industry to open the live page."}
-        >
-          <IndustryPreview
-            data={{ name, description, image, productNames: previewProductNames }}
-            chrome={chrome}
-            industriesCount={industriesCount}
-          />
-        </PublicSitePreview>
-      ) : null}
     </>
   );
 }

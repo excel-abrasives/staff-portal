@@ -10,11 +10,9 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { FormDrawer } from "../components/FormDrawer";
 import { CheckboxField, FormField, inputClass, textareaClass } from "../components/FormField";
-import { EyeIcon, PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
+import { PlusIcon, SaveIcon, TrashIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
-import { PublicSitePreview } from "../components/PublicSitePreview";
-import { PagePreview } from "../components/PublicPreviews";
-import { usePreviewChrome } from "../lib/usePreviewChrome";
+import { PublicSiteLink } from "../components/PublicSiteLink";
 import { EmptyState, QueryErrorState, LoadingSkeleton } from "../components/States";
 import { useToast } from "../components/Toast";
 
@@ -176,8 +174,6 @@ function PageDrawer({
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const chrome = usePreviewChrome();
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -221,15 +217,7 @@ function PageDrawer({
         width="xl"
         submitLabel={page ? "Save page" : "Create page"}
         submitIcon={page ? <SaveIcon className="h-4 w-4 shrink-0" /> : <PlusIcon className="h-4 w-4 shrink-0" />}
-        footerExtra={
-          <Button
-            variant="secondary"
-            icon={<EyeIcon className="h-4 w-4 shrink-0" />}
-            onClick={() => setPreviewOpen(true)}
-          >
-            Preview
-          </Button>
-        }
+        footerExtra={page && page.isPublished ? <PublicSiteLink path={`/pages/${page.slug}`} /> : undefined}
       >
       <div className={`grid gap-3 ${page ? "sm:grid-cols-2" : ""}`}>
         <FormField label="Title" htmlFor="page-title" required error={fieldErrors.title}>
@@ -284,24 +272,6 @@ function PageDrawer({
         onChange={setIsPublished}
       />
       </FormDrawer>
-
-      {previewOpen ? (
-        <PublicSitePreview
-          open={previewOpen}
-          onClose={() => setPreviewOpen(false)}
-          title={title.trim() || "New page"}
-          livePath={page && page.isPublished ? `/pages/${page.slug}` : null}
-          liveUnavailableNote={
-            page
-              ? page.isPublished
-                ? null
-                : "Draft — turn on “Published” and save to get a live page."
-              : "Save the page to open the live page."
-          }
-        >
-          <PagePreview data={{ title, body, isPublished }} chrome={chrome} />
-        </PublicSitePreview>
-      ) : null}
     </>
   );
 }
