@@ -15,6 +15,10 @@ function safeNextPath(raw: string | null): string | null {
   const value = raw.trim();
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
   if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.includes("://")) return "/";
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return "/";
+  }
   if (value === "/login" || value.startsWith("/login?") || value.startsWith("/login#")) return null;
   return value;
 }
