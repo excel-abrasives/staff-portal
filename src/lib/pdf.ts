@@ -1,5 +1,7 @@
 import {
   PDFDocument,
+  PDFName,
+  PDFString,
   StandardFonts,
   appendBezierCurve,
   clip,
@@ -27,6 +29,11 @@ export interface ProformaPdfData {
     email: string;
     gstin: string;
     website?: string;
+    bankName?: string;
+    accountName?: string;
+    accountNumber?: string;
+    ifsc?: string;
+    branch?: string;
   };
   piNo: string | null;
   revisionNo: number;
@@ -34,6 +41,12 @@ export interface ProformaPdfData {
   status?: string;
   /** Name of the sales executive who issued/prepared the PI (when available). */
   issuedBy?: string | null;
+  /** UPI QR image (data URI) for the payment block; fetched from the public pay summary. */
+  payQrDataUri?: string | null;
+  /** Hosted pay-page URL shown as a clickable link in the payment block. */
+  payUrl?: string | null;
+  /** Amount still due shown in the payment block. */
+  amountDue?: string | null;
   customer: {
     name: string;
     contactPerson: string | null;
@@ -189,6 +202,19 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
     if (response.ok) logo = await doc.embedPng(await response.arrayBuffer());
   } catch {
     logo = null;
+  }
+  // Payment QR is optional (fetched pay summary); the block renders without it.
+  let payQrImage: PDFImage | null = null;
+  if (data.payQrDataUri) {
+    try {
+      const b64 = data.payQrDataUri.includes(",")
+        ? data.payQrDataUri.slice(data.payQrDataUri.indexOf(",") + 1)
+        : data.payQrDataUri;
+      const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+      payQrImage = await doc.embedPng(bytes);
+    } catch {
+      payQrImage = null;
+    }
   }
   const pages: PDFPage[] = [];
   let page: PDFPage = doc.addPage([PAGE_W, PAGE_H]);
@@ -485,6 +511,75 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
     drawRight(row.label, totalsLabelRight, y, size, font);
     drawRight(pdfMoney(row.value), amountRight, y, size, font);
     y -= row.strong ? 18 : 16;
+  }
+
+  // ---- payment block: QR scanner, clickable pay link and bank details (kept large) ----
+  const bankLines = [
+    company.bankName?.trim() ? `Bank: ${company.bankName.trim()}` : "",
+    company.accountName?.trim() ? `Account name: ${company.accountName.trim()}` : "",
+    company.accountNumber?.trim() ? `Account number: ${company.accountNumber.trim()}` : "",
+    company.ifsc?.trim() ? `IFSC: ${company.ifsc.trim()} (RTGS/NEFT)` : "",
+    company.branch?.trim() ? `Branch: ${company.branch.trim()}` : "",
+  ].filter((line) => line !== "");
+  const payUrlText = (data.payUrl ?? "").trim();
+  const payDueText = (data.amountDue ?? "").trim();
+  const showPayDue = payDueText !== "" && !isZeroDecimal(payDueText);
+  if (payQrImage || payUrlText !== "" || showPayDue || bankLines.length > 0) {
+    const blockH = 152;
+    if (y - 16 - blockH < CONTENT_BOTTOM) addPage();
+    else y -= 16;
+    const blockTop = y + 12;
+    const blockBottom = blockTop - blockH;
+    page.drawRectangle({
+      x: MARGIN,
+      y: blockBottom,
+      width: CONTENT_W,
+      height: blockH,
+      borderColor: INK,
+      borderWidth: 1.2,
+    });
+    if (payQrImage) {
+      page.drawImage(payQrImage, { x: MARGIN + 12, y: blockBottom + 12, width: 128, height: 128 });
+    }
+    const textX = MARGIN + (payQrImage ? 156 : 16);
+    const textW = PAGE_W - MARGIN - 12 - textX;
+    let cursor = blockTop - 24;
+    draw("Pay online", textX, cursor, 13, bold);
+    cursor -= 18;
+    if (payQrImage) {
+      draw("Scan the QR code with any UPI app to pay.", textX, cursor, 9.5, regular);
+      cursor -= 15;
+    }
+    if (showPayDue) {
+      draw(`Amount due: ${pdfMoney(payDueText)}`, textX, cursor, 10, bold);
+      cursor -= 15;
+    }
+    if (payUrlText !== "") {
+      const linkText = fitLine(payUrlText, regular, 9.5, textW);
+      draw(linkText, textX, cursor, 9.5, regular);
+      const linkW = regular.widthOfTextAtSize(pdfSafe(linkText), 9.5);
+      const annot = doc.context.obj({
+        Type: PDFName.of("Annot"),
+        Subtype: PDFName.of("Link"),
+        Rect: [textX, cursor - 3, textX + linkW, cursor + 9],
+        Border: [0, 0, 0],
+        A: {
+          Type: PDFName.of("Action"),
+          S: PDFName.of("URI"),
+          URI: PDFString.of(payUrlText),
+        },
+      });
+      const annotRef = doc.context.register(annot);
+      const annots = page.node.Annots();
+      if (annots) annots.push(annotRef);
+      else page.node.set(PDFName.of("Annots"), doc.context.obj([annotRef]));
+      cursor -= 15;
+    }
+    for (const line of bankLines) {
+      draw(fitLine(line, regular, 9.5, textW), textX, cursor, 9.5, regular);
+      cursor -= 14;
+    }
+    y = blockBottom - 4;
   }
 
   // ---- notes, terms & signature: pinned to the bottom of the last page ----

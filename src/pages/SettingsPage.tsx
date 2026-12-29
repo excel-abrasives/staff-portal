@@ -299,6 +299,25 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
           })}
         </Section>
 
+        <Section
+          title="Bank details"
+          description="Shown on proforma invoices for customers who pay by bank transfer (RTGS/NEFT). Leave blank to hide."
+        >
+          {input("settings-company-bank-name", "Bank name", "company.bankName", form.company.bankName, (v) => setCompany("bankName", v))}
+          {input("settings-company-account-name", "Account name", "company.accountName", form.company.accountName, (v) => setCompany("accountName", v), {
+            hint: "Name on the bank account",
+          })}
+          {input("settings-company-account-number", "Account number", "company.accountNumber", form.company.accountNumber, (v) => setCompany("accountNumber", v), {
+            hint: "9–18 digits",
+            icon: <HashIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-ifsc", "IFSC", "company.ifsc", form.company.ifsc, (v) => setCompany("ifsc", v.toUpperCase()), {
+            hint: "e.g. SBIN0123456",
+            icon: <HashIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-branch", "Branch", "company.branch", form.company.branch, (v) => setCompany("branch", v))}
+        </Section>
+
         <Section title="Contact">
           {input("settings-contact-phone", "Phone", "contact.phone", form.contact.phone, (v) => setContact("phone", v), {
             icon: <PhoneIcon className="h-4 w-4" />,

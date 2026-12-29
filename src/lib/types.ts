@@ -192,6 +192,11 @@ export interface SettingsData {
     email: string;
     gstin: string;
     website: string;
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+    ifsc: string;
+    branch: string;
   };
   contact: {
     phone: string;
@@ -704,6 +709,11 @@ export interface PayPiData {
     phone: string;
     email: string;
     gstin: string;
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+    ifsc: string;
+    branch: string;
   };
   piNo: string;
   revisionNo: number;
@@ -829,6 +839,11 @@ export interface PublicSiteCompany {
   region: string;
   mapQuery: string;
   gstin: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifsc: string;
+  branch: string;
   phone: string;
   whatsapp: string;
   email: string;

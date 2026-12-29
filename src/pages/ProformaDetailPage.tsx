@@ -36,6 +36,7 @@ import type {
   DispatchRule,
   PaymentCreateInput,
   PaymentMode,
+  PayPageData,
   ProformaDetail,
   ProformaItem,
   ProformaPayment,
@@ -102,7 +103,11 @@ function invalidateAfterProformaChange(
   if (options.dispatch) void queryClient.invalidateQueries({ queryKey: ["dispatch"] });
 }
 
-function buildPdfData(detail: ProformaDetail, company: PublicSiteInfo["company"]): ProformaPdfData {
+function buildPdfData(
+  detail: ProformaDetail,
+  company: PublicSiteInfo["company"],
+  pay?: { payQrDataUri: string | null; amountDue: string | null },
+): ProformaPdfData {
   return {
     company: {
       name: company.name,
@@ -112,7 +117,15 @@ function buildPdfData(detail: ProformaDetail, company: PublicSiteInfo["company"]
       email: company.email,
       gstin: company.gstin,
       website: company.url,
+      bankName: company.bankName,
+      accountName: company.accountName,
+      accountNumber: company.accountNumber,
+      ifsc: company.ifsc,
+      branch: company.branch,
     },
+    payQrDataUri: pay?.payQrDataUri ?? null,
+    payUrl: detail.shareUrl ?? null,
+    amountDue: pay?.amountDue ?? null,
     piNo: detail.piNo,
     revisionNo: detail.revisionNo,
     issuedAt: detail.issuedAt,
@@ -279,7 +292,31 @@ export function ProformaDetailPage() {
       queryFn: ({ signal }) => apiGet<PublicSiteInfo>("/public/site", signal),
       staleTime: 5 * 60_000,
     });
-    await downloadProformaPdf(buildPdfData(target, site.company), proformaPdfFilename(target.piNo));
+    // Payment QR + amount due for the PDF payment block; failure still renders the PDF.
+    let pay: { payQrDataUri: string | null; amountDue: string | null } = {
+      payQrDataUri: null,
+      amountDue: null,
+    };
+    if (target.shareToken) {
+      const token = target.shareToken;
+      try {
+        const summary = await queryClient.fetchQuery({
+          queryKey: ["public-pay-summary", token],
+          queryFn: ({ signal }) =>
+            apiGet<PayPageData>(`/public/pay/${encodeURIComponent(token)}`, signal, {
+              skipAuthRedirect: true,
+            }),
+          staleTime: 60_000,
+        });
+        pay = { payQrDataUri: summary.qrDataUrl, amountDue: summary.amountDue };
+      } catch {
+        // Keep the plain payment block (link + bank details) without the scanner.
+      }
+    }
+    await downloadProformaPdf(
+      buildPdfData(target, site.company, pay),
+      proformaPdfFilename(target.piNo),
+    );
   };
 
   const handleDownloadPdf = async () => {
