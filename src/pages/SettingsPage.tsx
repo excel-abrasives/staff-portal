@@ -299,25 +299,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
           })}
         </Section>
 
-        <Section
-          title="Bank details"
-          description="Shown on proforma invoices for customers who pay by bank transfer (RTGS/NEFT). Leave blank to hide."
-        >
-          {input("settings-company-bank-name", "Bank name", "company.bankName", form.company.bankName, (v) => setCompany("bankName", v))}
-          {input("settings-company-account-name", "Account name", "company.accountName", form.company.accountName, (v) => setCompany("accountName", v), {
-            hint: "Name on the bank account",
-          })}
-          {input("settings-company-account-number", "Account number", "company.accountNumber", form.company.accountNumber, (v) => setCompany("accountNumber", v), {
-            hint: "9–18 digits",
-            icon: <HashIcon className="h-4 w-4" />,
-          })}
-          {input("settings-company-ifsc", "IFSC", "company.ifsc", form.company.ifsc, (v) => setCompany("ifsc", v.toUpperCase()), {
-            hint: "e.g. SBIN0123456",
-            icon: <HashIcon className="h-4 w-4" />,
-          })}
-          {input("settings-company-branch", "Branch", "company.branch", form.company.branch, (v) => setCompany("branch", v))}
-        </Section>
-
         <Section title="Contact">
           {input("settings-contact-phone", "Phone", "contact.phone", form.contact.phone, (v) => setContact("phone", v), {
             icon: <PhoneIcon className="h-4 w-4" />,
@@ -439,7 +420,10 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
           </div>
         </SectionCard>
 
-        <Section title="Payment">
+        <Section
+          title="Payments"
+          description="UPI and bank-transfer details shown on proforma invoices and the payment page. Leave bank fields blank to hide them."
+        >
           {input("settings-payment-vpa", "UPI VPA", "payment.upiVpa", form.payment.upiVpa, (v) => setPayment("upiVpa", v))}
           {input("settings-payment-payee", "Payee name", "payment.payeeName", form.payment.payeeName, (v) => setPayment("payeeName", v))}
           {input(
@@ -450,6 +434,20 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             (v) => setPayment("upiNoteTemplate", v),
             { hint: "Optional transaction note for UPI payments." },
           )}
+          <p className="text-sm font-semibold text-ink sm:col-span-2">Bank transfer (RTGS/NEFT)</p>
+          {input("settings-company-account-name", "Account name", "company.accountName", form.company.accountName, (v) => setCompany("accountName", v), {
+            hint: "Name on the bank account",
+          })}
+          {input("settings-company-bank-name", "Bank name", "company.bankName", form.company.bankName, (v) => setCompany("bankName", v))}
+          {input("settings-company-account-number", "Account number", "company.accountNumber", form.company.accountNumber, (v) => setCompany("accountNumber", v), {
+            hint: "9–18 digits",
+            icon: <HashIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-ifsc", "IFSC", "company.ifsc", form.company.ifsc, (v) => setCompany("ifsc", v.toUpperCase()), {
+            hint: "e.g. SBIN0123456",
+            icon: <HashIcon className="h-4 w-4" />,
+          })}
+          {input("settings-company-branch", "Branch", "company.branch", form.company.branch, (v) => setCompany("branch", v))}
         </Section>
 
         <Section title="PI numbering">
