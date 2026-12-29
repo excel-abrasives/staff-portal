@@ -51,8 +51,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/categories", label: "Categories", ...ROUTE_PERMISSIONS.categories, icon: LayersIcon },
       { to: "/industries", label: "Industries", ...ROUTE_PERMISSIONS.industries, icon: FactoryIcon },
       { to: "/enquiries", label: "Enquiries", ...ROUTE_PERMISSIONS.enquiries, icon: InboxIcon },
-      { to: "/pages", label: "Pages", ...ROUTE_PERMISSIONS.pages, icon: FileTextIcon },
-      { to: "/redirects", label: "Redirects", ...ROUTE_PERMISSIONS.redirects, icon: RedirectIcon },
     ],
   },
   {
@@ -90,8 +88,6 @@ function pageTitle(pathname: string): string {
   if (pathname === "/categories") return "Categories";
   if (pathname === "/industries") return "Industries";
   if (pathname === "/enquiries") return "Enquiries";
-  if (pathname === "/pages") return "Pages";
-  if (pathname === "/redirects") return "Redirects";
   if (pathname === "/customers") return "Customers";
   if (pathname === "/customers/import") return "Customer import";
   if (pathname.startsWith("/customers/")) return "Customer";

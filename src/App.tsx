@@ -177,22 +177,6 @@ export default function App() {
                   }
                 />
                 <Route
-                  path="/pages"
-                  element={
-                    <RequirePermission permission={ROUTE_PERMISSIONS.pages.permission}>
-                      <PagesPage />
-                    </RequirePermission>
-                  }
-                />
-                <Route
-                  path="/redirects"
-                  element={
-                    <RequirePermission permission={ROUTE_PERMISSIONS.redirects.permission}>
-                      <RedirectsPage />
-                    </RequirePermission>
-                  }
-                />
-                <Route
                   path="/users"
                   element={
                     <RequirePermission permission={ROUTE_PERMISSIONS.users.permission}>
