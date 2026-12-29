@@ -11,7 +11,7 @@ import {
 } from "../lib/api";
 import { formatINR } from "../lib/money";
 import { downloadProformaPdf, proformaPdfFilename } from "../lib/pdf";
-import type { PayPageData, PayPiData } from "../lib/types";
+import type { PayPageData, PayPiData, PublicSiteInfo } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
@@ -78,10 +78,20 @@ export function PayPage() {
     setPdfError(null);
     setPdfLoading(true);
     try {
-      const pi = await apiGet<PayPiData>(`/public/pay/${encodeURIComponent(token)}/pi`, undefined, {
-        skipAuthRedirect: true,
-      });
-      await downloadProformaPdf(pi, proformaPdfFilename(pi.piNo));
+      const [pi, site] = await Promise.all([
+        apiGet<PayPiData>(`/public/pay/${encodeURIComponent(token)}/pi`, undefined, {
+          skipAuthRedirect: true,
+        }),
+        // The pay-PI response has no company website; the public site endpoint supplies it
+        // for the PDF footer. A failure here still produces the invoice without the URL.
+        apiGet<PublicSiteInfo>("/public/site", undefined, { skipAuthRedirect: true }).catch(
+          () => null,
+        ),
+      ]);
+      const pdfData = site?.company.url
+        ? { ...pi, company: { ...pi.company, website: site.company.url } }
+        : pi;
+      await downloadProformaPdf(pdfData, proformaPdfFilename(pi.piNo));
     } catch (err) {
       setPdfError(apiErrorMessage(err));
     } finally {

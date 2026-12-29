@@ -111,11 +111,13 @@ function buildPdfData(detail: ProformaDetail, company: PublicSiteInfo["company"]
       phone: company.phone,
       email: company.email,
       gstin: company.gstin,
+      website: company.url,
     },
     piNo: detail.piNo,
     revisionNo: detail.revisionNo,
     issuedAt: detail.issuedAt,
     status: detail.status,
+    issuedBy: detail.createdBy?.name ?? null,
     customer: {
       name: detail.customer.name,
       contactPerson: detail.customer.contactPerson,

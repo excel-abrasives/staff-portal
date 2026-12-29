@@ -1,4 +1,19 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  appendBezierCurve,
+  clip,
+  closePath,
+  endPath,
+  moveTo,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  type PDFFont,
+  type PDFImage,
+  type PDFPage,
+  type RGB,
+} from "pdf-lib";
 import { formatIstDateOnly } from "./date";
 import { formatINR, isZeroDecimal } from "./money";
 import { specEntries } from "./proformaItems";
@@ -11,11 +26,14 @@ export interface ProformaPdfData {
     phone: string;
     email: string;
     gstin: string;
+    website?: string;
   };
   piNo: string | null;
   revisionNo: number;
   issuedAt: string | null;
   status?: string;
+  /** Name of the sales executive who issued/prepared the PI (when available). */
+  issuedBy?: string | null;
   customer: {
     name: string;
     contactPerson: string | null;
@@ -47,13 +65,16 @@ const PAGE_H = 841.89;
 const MARGIN = 40;
 const CONTENT_W = PAGE_W - MARGIN * 2;
 const CONTENT_BOTTOM = MARGIN + 26;
-const COMPANY_W = 238;
-const LEFT_W = CONTENT_W - COMPANY_W - 18;
+const RIGHT_W = 190;
+const LEFT_W = CONTENT_W - RIGHT_W - 18;
+const LOGO_PATH = "/brand/logo-chip-bw.png";
+const LOGO_SIZE = 44;
 
-const INK: RGB = rgb(0.086, 0.09, 0.11);
-const MUTED: RGB = rgb(0.34, 0.35, 0.31);
-const RULE: RGB = rgb(0.8, 0.8, 0.77);
-const HEADER_BG: RGB = rgb(0.941, 0.941, 0.941);
+// Documents print in black and white only.
+const INK: RGB = rgb(0.04, 0.04, 0.04);
+const MUTED: RGB = rgb(0.33, 0.33, 0.33);
+const RULE: RGB = rgb(0.78, 0.78, 0.78);
+const HEADER_BG: RGB = rgb(0.94, 0.94, 0.94);
 
 const CHAR_MAP: Record<string, string> = {
   "\u2014": "-",
@@ -134,6 +155,24 @@ function fitLine(raw: string, font: PDFFont, size: number, maxWidth: number): st
   return `${safe.slice(0, end)}...`;
 }
 
+/** Wrap text but keep at most `maxLines`, ending the last line with an ellipsis when clipped. */
+function clampLines(
+  raw: string,
+  font: PDFFont,
+  size: number,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  const lines = wrapText(raw, font, size, maxWidth);
+  if (lines.length <= maxLines) return lines;
+  const shown = lines.slice(0, maxLines);
+  const last = shown[maxLines - 1];
+  let end = last.length;
+  while (end > 0 && font.widthOfTextAtSize(`${last.slice(0, end)}...`, size) > maxWidth) end -= 1;
+  shown[maxLines - 1] = `${last.slice(0, end).trimEnd()}...`;
+  return shown;
+}
+
 /** Format an API money string for the PDF (blank/null → "Rs. 0.00"; ₹ mapped by pdfSafe). */
 function pdfMoney(value: string | null | undefined): string {
   return formatINR(value?.trim() ? value : "0").replace("₹", "Rs. ");
@@ -143,16 +182,17 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // Brand logo is optional: if the asset cannot be loaded the PDF still renders text-only.
+  let logo: PDFImage | null = null;
+  try {
+    const response = await fetch(LOGO_PATH);
+    if (response.ok) logo = await doc.embedPng(await response.arrayBuffer());
+  } catch {
+    logo = null;
+  }
   const pages: PDFPage[] = [];
   let page: PDFPage = doc.addPage([PAGE_W, PAGE_H]);
   pages.push(page);
-  let y = PAGE_H - MARGIN;
-
-  const addPage = () => {
-    page = doc.addPage([PAGE_W, PAGE_H]);
-    pages.push(page);
-    y = PAGE_H - MARGIN;
-  };
 
   const draw = (
     text: string,
@@ -181,56 +221,103 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
     page.drawText(safe, { x: rightX - width, y: baselineY, size, font, color });
   };
 
-  // ---- header: company block top-right, title + meta left ----
+  // ---- header: logo + company block left, title + meta right (repeated on every page) ----
   const company = data.company;
-  const companyX = PAGE_W - MARGIN - COMPANY_W;
-  let cy = PAGE_H - MARGIN - 13;
-  const companyNameLines = wrapText(company.name || "Excel Abrasives", bold, 16, COMPANY_W);
-  for (const line of companyNameLines) {
-    draw(line, companyX, cy, 16, bold);
-    cy -= 18;
-  }
-  if (company.legalName.trim()) {
-    for (const line of wrapText(company.legalName, regular, 9.5, COMPANY_W)) {
-      draw(line, companyX, cy, 9.5, regular, MUTED);
-      cy -= 11.5;
-    }
-  }
-  if (company.address.trim()) {
-    for (const line of wrapText(company.address, regular, 8.5, COMPANY_W)) {
-      draw(line, companyX, cy, 8.5, regular);
-      cy -= 10.5;
-    }
-  }
-  const companyContact = [company.phone, company.email].filter((v) => v.trim() !== "").join(" · ");
-  if (companyContact) {
-    for (const line of wrapText(companyContact, regular, 8.5, COMPANY_W)) {
-      draw(line, companyX, cy, 8.5, regular);
-      cy -= 10.5;
-    }
-  }
-  if (company.gstin.trim()) {
-    for (const line of wrapText(`GSTIN: ${company.gstin}`, bold, 8.5, COMPANY_W)) {
-      draw(line, companyX, cy, 8.5, bold);
-      cy -= 10.5;
-    }
-  }
-
-  let ly = PAGE_H - MARGIN - 16;
-  draw("PROFORMA INVOICE", MARGIN, ly, 18, bold);
-  ly -= 17;
-  const metaParts = [
+  const issuedBy = (data.issuedBy ?? "").trim();
+  const metaLines: string[] = [
     `PI No: ${data.piNo ?? "Draft"}`,
     `Date: ${data.issuedAt ? `${formatIstDateOnly(data.issuedAt)} (IST)` : "Not issued"}`,
   ];
-  if (data.revisionNo > 0) metaParts.push(`Revision ${data.revisionNo}`);
-  if (data.status && data.status !== "ISSUED") metaParts.push(`Status: ${data.status}`);
-  for (const line of wrapText(metaParts.join("   |   "), regular, 9, LEFT_W)) {
-    draw(line, MARGIN, ly, 9, regular, MUTED);
-    ly -= 11.5;
-  }
+  if (issuedBy) metaLines.push(`Sales Executive: ${issuedBy}`);
+  if (data.revisionNo > 0) metaLines.push(`Revision ${data.revisionNo}`);
+  if (data.status && data.status !== "ISSUED") metaLines.push(`Status: ${data.status}`);
 
-  y = Math.min(cy, ly) - 14;
+  const drawPageHeader = (): number => {
+    if (logo) {
+      // The logo chip is a square PNG that the brand lockup always shows as a circle.
+      const logoX = MARGIN;
+      const logoY = PAGE_H - MARGIN - LOGO_SIZE;
+      const r = LOGO_SIZE / 2;
+      const cx = logoX + r;
+      const cy = logoY + r;
+      const k = r * 0.5522847498;
+      page.pushOperators(
+        pushGraphicsState(),
+        moveTo(cx + r, cy),
+        appendBezierCurve(cx + r, cy + k, cx + k, cy + r, cx, cy + r),
+        appendBezierCurve(cx - k, cy + r, cx - r, cy + k, cx - r, cy),
+        appendBezierCurve(cx - r, cy - k, cx - k, cy - r, cx, cy - r),
+        appendBezierCurve(cx + k, cy - r, cx + r, cy - k, cx + r, cy),
+        closePath(),
+        clip(),
+        endPath(),
+      );
+      page.drawImage(logo, { x: logoX, y: logoY, width: LOGO_SIZE, height: LOGO_SIZE });
+      page.pushOperators(popGraphicsState());
+    }
+    const companyTextX = logo ? MARGIN + LOGO_SIZE + 10 : MARGIN;
+    const companyTextW = LEFT_W - (logo ? LOGO_SIZE + 10 : 0);
+    let cy = PAGE_H - MARGIN - 13;
+    const companyNameLines = wrapText(company.name || "Excel Abrasives", bold, 15, companyTextW);
+    for (const line of companyNameLines) {
+      draw(line, companyTextX, cy, 15, bold);
+      cy -= 17;
+    }
+    if (company.legalName.trim()) {
+      for (const line of wrapText(company.legalName, regular, 9, companyTextW)) {
+        draw(line, companyTextX, cy, 9, regular, MUTED);
+        cy -= 11;
+      }
+    }
+    if (company.address.trim()) {
+      for (const line of wrapText(company.address, regular, 8.5, companyTextW)) {
+        draw(line, companyTextX, cy, 8.5, regular);
+        cy -= 10.5;
+      }
+    }
+    const companyContact = [company.phone, company.email]
+      .filter((v) => v.trim() !== "")
+      .join(" · ");
+    if (companyContact) {
+      for (const line of wrapText(companyContact, regular, 8.5, companyTextW)) {
+        draw(line, companyTextX, cy, 8.5, regular);
+        cy -= 10.5;
+      }
+    }
+    if (company.gstin.trim()) {
+      for (const line of wrapText(`GSTIN: ${company.gstin}`, bold, 8.5, companyTextW)) {
+        draw(line, companyTextX, cy, 8.5, bold);
+        cy -= 10.5;
+      }
+    }
+
+    const rightX = PAGE_W - MARGIN;
+    let ly = PAGE_H - MARGIN - 15;
+    drawRight("PROFORMA INVOICE", rightX, ly, 18, bold);
+    ly -= 17;
+    for (const meta of metaLines) {
+      for (const line of wrapText(meta, regular, 9, RIGHT_W)) {
+        drawRight(line, rightX, ly, 9, regular, MUTED);
+        ly -= 11.5;
+      }
+    }
+
+    const headerBottom = Math.min(cy, ly);
+    page.drawLine({
+      start: { x: MARGIN, y: headerBottom - 6 },
+      end: { x: PAGE_W - MARGIN, y: headerBottom - 6 },
+      thickness: 1,
+      color: INK,
+    });
+    return headerBottom - 24;
+  };
+
+  let y = drawPageHeader();
+  const addPage = () => {
+    page = doc.addPage([PAGE_W, PAGE_H]);
+    pages.push(page);
+    y = drawPageHeader();
+  };
 
   // ---- bill to ----
   draw("BILL TO", MARGIN, y, 9, bold, MUTED);
@@ -263,42 +350,88 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
   );
   y -= 20;
 
-  // ---- items table ----
-  const numX = MARGIN + 4;
-  const descX = MARGIN + 22;
-  const descWidth = 194;
-  const qtyX = MARGIN + 222;
-  const qtyRight = MARGIN + 282;
-  const rateRight = MARGIN + 372;
-  const amountRight = PAGE_W - MARGIN;
-  const qtyWidth = qtyRight - qtyX;
+  // ---- items table (full bordered grid: outer box + column and row rules) ----
+  const tableLeft = MARGIN;
+  const tableRight = PAGE_W - MARGIN;
+  const colEdges = [tableLeft, MARGIN + 24, MARGIN + 218, MARGIN + 290, MARGIN + 390, tableRight];
+  const numX = colEdges[0] + 4;
+  const descX = colEdges[1] + 6;
+  const descWidth = colEdges[2] - colEdges[1] - 12;
+  const qtyX = colEdges[2] + 6;
+  const qtyWidth = colEdges[3] - colEdges[2] - 12;
+  const rateRight = colEdges[4] - 6;
+  const amountRight = colEdges[5] - 6;
+
+  const drawTableVerticals = (top: number, bottom: number) => {
+    colEdges.forEach((x, index) => {
+      const outer = index === 0 || index === colEdges.length - 1;
+      page.drawLine({
+        start: { x, y: top },
+        end: { x, y: bottom },
+        thickness: outer ? 0.8 : 0.4,
+        color: outer ? INK : RULE,
+      });
+    });
+  };
+
+  const drawTableRule = (ruleY: number, thickness = 0.4, color: RGB = RULE) => {
+    page.drawLine({
+      start: { x: tableLeft, y: ruleY },
+      end: { x: tableRight, y: ruleY },
+      thickness,
+      color,
+    });
+  };
+
+  const closeTableBottom = () => drawTableRule(y, 0.8, INK);
 
   const drawTableHeader = () => {
-    page.drawRectangle({ x: MARGIN, y: y - 20, width: CONTENT_W, height: 20, color: HEADER_BG });
-    const baseline = y - 13.5;
+    const top = y;
+    page.drawRectangle({
+      x: tableLeft,
+      y: top - 20,
+      width: CONTENT_W,
+      height: 20,
+      color: HEADER_BG,
+    });
+    const baseline = top - 13.5;
     draw("#", numX, baseline, 8.5, bold);
     draw("Description", descX, baseline, 8.5, bold);
     draw("Qty", qtyX, baseline, 8.5, bold);
     drawRight("Rate", rateRight, baseline, 8.5, bold);
     drawRight("Amount", amountRight, baseline, 8.5, bold);
-    y -= 20;
+    drawTableVerticals(top, top - 20);
+    drawTableRule(top, 0.8, INK);
+    drawTableRule(top - 20, 0.7, INK);
+    y = top - 20;
   };
 
   drawTableHeader();
 
   if (data.items.length === 0) {
-    draw("No items on this proforma.", descX, y - 14, 9, regular, MUTED);
-    y -= 24;
+    const top = y;
+    draw("No items on this proforma.", descX, top - 14, 9, regular, MUTED);
+    drawTableVerticals(top, top - 24);
+    y = top - 24;
+    closeTableBottom();
   }
 
   data.items.forEach((item, index) => {
     const nameLines = wrapText(item.itemName, bold, 9.5, descWidth);
-    const specWrapped: string[] = [];
-    for (const [key, value] of specEntries(item.spec)) {
-      specWrapped.push(...wrapText(`${key}: ${value}`, regular, 8, descWidth));
-    }
+    // Specs are a brief product hint, not a full datasheet: one compact summary capped at 2 lines.
+    const specs = specEntries(item.spec);
+    const specWrapped = specs.length
+      ? clampLines(
+          specs.map(([key, value]) => `${key}: ${value}`).join(" · "),
+          regular,
+          8,
+          descWidth,
+          2,
+        )
+      : [];
     const rowHeight = Math.max(22, 8 + nameLines.length * 11.5 + specWrapped.length * 9.5 + 4);
     if (y - rowHeight < CONTENT_BOTTOM) {
+      closeTableBottom();
       addPage();
       drawTableHeader();
     }
@@ -317,14 +450,12 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
     draw(fitLine(`${item.qty} ${item.unit}`, regular, 9, qtyWidth), qtyX, firstBaseline, 9, regular);
     drawRight(pdfMoney(item.rate), rateRight, firstBaseline, 9, regular);
     drawRight(pdfMoney(item.lineTotal), amountRight, firstBaseline, 9, regular);
-    page.drawLine({
-      start: { x: MARGIN, y: top - rowHeight },
-      end: { x: PAGE_W - MARGIN, y: top - rowHeight },
-      thickness: 0.5,
-      color: RULE,
-    });
-    y = top - rowHeight;
+    const bottom = top - rowHeight;
+    drawTableVerticals(top, bottom);
+    drawTableRule(bottom);
+    y = bottom;
   });
+  if (data.items.length > 0) closeTableBottom();
 
   // ---- totals ----
   const totalsRows: { label: string; value: string; strong: boolean }[] = [
@@ -343,51 +474,119 @@ export async function renderProformaPdfBytes(data: ProformaPdfData): Promise<Uin
   for (const row of totalsRows) {
     const size = row.strong ? 11.5 : 10;
     const font = row.strong ? bold : regular;
+    if (row.strong) {
+      page.drawLine({
+        start: { x: totalsLabelRight - 8, y: y + 11 },
+        end: { x: amountRight, y: y + 11 },
+        thickness: 0.7,
+        color: INK,
+      });
+    }
     drawRight(row.label, totalsLabelRight, y, size, font);
     drawRight(pdfMoney(row.value), amountRight, y, size, font);
     y -= row.strong ? 18 : 16;
   }
 
-  // ---- notes & terms ----
-  const textSections: [string, string | null][] = [
+  // ---- notes, terms & signature: pinned to the bottom of the last page ----
+  const notesWidth = CONTENT_W - 196;
+  type NoteSection = { heading: string; lines: string[] };
+  const noteSections: NoteSection[] = [];
+  for (const [heading, body] of [
     ["Notes", data.notes],
     ["Terms & Conditions", data.terms],
-  ];
-  for (const [heading, body] of textSections) {
+  ] as [string, string | null][]) {
     if (!body || body.trim() === "") continue;
-    const lines = wrapText(body, regular, 9, CONTENT_W);
-    if (y - 16 - 20 < CONTENT_BOTTOM) addPage();
-    else y -= 16;
-    draw(heading, MARGIN, y, 10, bold);
-    y -= 14;
-    for (const line of lines) {
-      if (y - 11 < CONTENT_BOTTOM) addPage();
-      if (line) draw(fitLine(line, regular, 9, CONTENT_W), MARGIN, y, 9, regular);
-      y -= line ? 11.5 : 5;
-    }
+    noteSections.push({ heading, lines: wrapText(body, regular, 9, notesWidth) });
   }
 
-  // ---- signature block ----
-  if (y - 60 < CONTENT_BOTTOM) addPage();
-  else y -= 34;
-  const sigX = PAGE_W - MARGIN - 190;
-  draw(`For ${company.name || "Excel Abrasives"}`, sigX, y, 9.5, bold);
-  y -= 34;
-  draw("Authorised Signatory", sigX, y, 9, regular, MUTED);
+  // Measure the notes block from its first heading baseline to its last body baseline.
+  let measureCursor = 0;
+  let lastBaseline = 0;
+  noteSections.forEach((section, sectionIndex) => {
+    if (sectionIndex > 0) measureCursor -= 14;
+    lastBaseline = measureCursor;
+    measureCursor -= 14;
+    for (const line of section.lines) {
+      lastBaseline = measureCursor;
+      measureCursor -= line ? 11.5 : 5;
+    }
+  });
+  const notesHeight = Math.abs(lastBaseline);
+  const signatureHeight = 46;
+  const pinnedBottom = CONTENT_BOTTOM + 2;
+  const pinnedTop = pinnedBottom + Math.max(notesHeight, signatureHeight);
+  // Long notes fall back to normal flow so they are never clipped.
+  const pinFootnotes =
+    notesHeight <= 320 && pinnedTop < PAGE_H - MARGIN - 150;
 
-  // ---- footer: Page X of Y ----
+  const drawSignature = (labelBaseline: number) => {
+    const sigX = PAGE_W - MARGIN - 190;
+    draw(`For ${company.name || "Excel Abrasives"}`, sigX, labelBaseline + 46, 9.5, bold);
+    page.drawLine({
+      start: { x: sigX, y: labelBaseline + 12 },
+      end: { x: sigX + 160, y: labelBaseline + 12 },
+      thickness: 0.6,
+      color: INK,
+    });
+    draw("Authorised Signatory", sigX, labelBaseline, 9, regular, MUTED);
+  };
+
+  if (pinFootnotes) {
+    if (y - 18 < pinnedTop) addPage();
+    let cursor = pinnedBottom + notesHeight;
+    noteSections.forEach((section, sectionIndex) => {
+      if (sectionIndex > 0) cursor -= 14;
+      draw(section.heading, MARGIN, cursor, 10, bold);
+      cursor -= 14;
+      for (const line of section.lines) {
+        if (line) draw(fitLine(line, regular, 9, notesWidth), MARGIN, cursor, 9, regular);
+        cursor -= line ? 11.5 : 5;
+      }
+    });
+    drawSignature(pinnedBottom);
+  } else {
+    for (const section of noteSections) {
+      if (y - 16 - 20 < CONTENT_BOTTOM) addPage();
+      else y -= 16;
+      draw(section.heading, MARGIN, y, 10, bold);
+      y -= 14;
+      for (const line of section.lines) {
+        if (y - 11 < CONTENT_BOTTOM) addPage();
+        if (line) draw(fitLine(line, regular, 9, notesWidth), MARGIN, y, 9, regular);
+        y -= line ? 11.5 : 5;
+      }
+    }
+    if (y - 72 < CONTENT_BOTTOM) addPage();
+    else y -= 34;
+    drawSignature(y - 46);
+  }
+
+  // ---- footer: fixed at the bottom of every page: brand line + generated date + Page X of Y ----
   const pageCount = pages.length;
+  const website = (company.website ?? "").trim();
+  const footerBrand = [company.name.trim() || "Excel Abrasives", website]
+    .filter((part) => part !== "")
+    .join(" · ");
+  const generatedLabel = `Generated ${formatIstDateOnly(new Date().toISOString())}`;
   pages.forEach((current, index) => {
-    const text = `Page ${index + 1} of ${pageCount}`;
-    const width = regular.widthOfTextAtSize(text, 8);
     current.drawLine({
       start: { x: MARGIN, y: 34 },
       end: { x: PAGE_W - MARGIN, y: 34 },
       thickness: 0.5,
       color: RULE,
     });
-    current.drawText(text, {
-      x: (PAGE_W - width) / 2,
+    const rightText = `${generatedLabel}   |   Page ${index + 1} of ${pageCount}`;
+    const rightWidth = regular.widthOfTextAtSize(rightText, 8);
+    const brandText = fitLine(footerBrand, regular, 8, CONTENT_W - rightWidth - 16);
+    current.drawText(brandText, {
+      x: MARGIN,
+      y: 22,
+      size: 8,
+      font: regular,
+      color: MUTED,
+    });
+    current.drawText(rightText, {
+      x: PAGE_W - MARGIN - rightWidth,
       y: 22,
       size: 8,
       font: regular,
