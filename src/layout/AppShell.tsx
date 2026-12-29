@@ -11,6 +11,7 @@ import { Button } from "../components/Button";
 import { NotificationsBell } from "../components/NotificationsBell";
 import {
   AlertIcon,
+  ArrowLeftIcon,
   BoxIcon,
   CheckIcon,
   CloseIcon,
@@ -61,7 +62,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/approvals", label: "Payment approvals", ...ROUTE_PERMISSIONS.approvals, icon: CheckIcon },
       { to: "/dispatch", label: "Dispatch", ...ROUTE_PERMISSIONS.dispatch, icon: TruckIcon },
       { to: "/visits", label: "Visits", ...ROUTE_PERMISSIONS.visits, icon: MapPinIcon },
-      { to: "/audit", label: "Audit", ...ROUTE_PERMISSIONS.audit, icon: ShieldIcon },
+      { to: "/activity", label: "Activity log", ...ROUTE_PERMISSIONS.activity, icon: ShieldIcon },
       { to: "/exports", label: "Exports", ...ROUTE_PERMISSIONS.exports, icon: DownloadIcon },
     ],
   },
@@ -97,6 +98,7 @@ function pageTitle(pathname: string): string {
   if (pathname === "/approvals") return "Approvals";
   if (pathname === "/dispatch") return "Dispatch";
   if (pathname === "/visits") return "Visits";
+  if (pathname === "/activity") return "Activity log";
   if (pathname === "/exports") return "Exports";
   if (pathname === "/users") return "Users";
   if (pathname === "/transporters") return "Transporters";
@@ -115,20 +117,36 @@ function initials(name: string): string {
 function SidebarNav({
   permissions,
   onNavigate,
+  collapsed = false,
 }: {
   permissions: string[];
   onNavigate?: () => void;
+  collapsed?: boolean;
 }) {
   return (
-    <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
+    <nav
+      aria-label="Main navigation"
+      className={`flex flex-1 flex-col overflow-y-auto ${
+        collapsed ? "gap-3 px-2 py-4" : "gap-6 px-3 py-5"
+      }`}
+    >
       {NAV_GROUPS.map((group) => {
         const visible = group.items.filter((item) => navItemVisible(item, permissions));
         if (visible.length === 0) return null;
         return (
-          <div key={group.label}>
-            <p className="mb-2 px-2.5 font-mono text-[10px] leading-none font-medium tracking-[0.18em] text-mute-2 uppercase">
-              {group.label}
-            </p>
+          <div
+            key={group.label}
+            className={
+              collapsed ? "border-t border-line/70 pt-3 first:border-t-0 first:pt-0" : undefined
+            }
+          >
+            {collapsed ? (
+              <span className="sr-only">{group.label}</span>
+            ) : (
+              <p className="mb-2 px-2.5 font-mono text-[10px] leading-none font-medium tracking-[0.18em] text-mute-2 uppercase">
+                {group.label}
+              </p>
+            )}
             <ul className="flex flex-col gap-0.5">
               {visible.map((item) => (
                 <li key={item.to}>
@@ -136,23 +154,44 @@ function SidebarNav({
                     to={item.to}
                     end={item.end}
                     onClick={onNavigate}
+                    aria-label={collapsed ? item.label : undefined}
+                    title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
-                      `flex cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 py-2 text-sm font-medium transition-colors duration-150 ${
+                      `relative flex cursor-pointer items-center rounded-control text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                        collapsed ? "justify-center px-0 py-2" : "justify-between gap-2 px-2.5 py-2"
+                      } ${
                         isActive
                           ? "bg-panel text-signal"
                           : "text-chalk/75 hover:bg-panel/60 hover:text-chalk"
                       }`
                     }
                   >
-                    {({ isActive }) => (
-                      <>
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <item.icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {isActive ? <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal" /> : null}
-                      </>
-                    )}
+                    {({ isActive }) =>
+                      collapsed ? (
+                        <>
+                          <item.icon className="h-[18px] w-[18px] shrink-0" />
+                          {isActive ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-1/2 left-1 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-signal"
+                            />
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <item.icon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {isActive ? (
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal"
+                            />
+                          ) : null}
+                        </>
+                      )
+                    }
                   </NavLink>
                 </li>
               ))}
@@ -183,12 +222,52 @@ function AccountBlock({
   loggingOut,
   onChangePassword,
   onLogout,
+  collapsed = false,
 }: {
   user: Session["user"];
   loggingOut: boolean;
   onChangePassword: () => void;
   onLogout: () => void;
+  collapsed?: boolean;
 }) {
+  if (collapsed) {
+    return (
+      <div className="flex shrink-0 flex-col items-center gap-1.5 border-t border-line px-2 py-2.5">
+        <button
+          type="button"
+          onClick={onChangePassword}
+          aria-label={`Change password — ${user.name}`}
+          title={`Change password — ${user.name}`}
+          className="flex cursor-pointer items-center justify-center rounded-control p-0.5 transition-colors duration-150 hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line bg-panel font-mono text-[11px] leading-none font-medium tracking-[0.04em] text-signal"
+          >
+            {initials(user.name)}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          disabled={loggingOut}
+          aria-label="Log out"
+          title={loggingOut ? "Logging out…" : "Log out"}
+          className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line text-chalk transition-colors duration-150 hover:border-signal hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {loggingOut ? (
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+            />
+          ) : (
+            <LogoutIcon className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex shrink-0 items-center gap-1.5 border-t border-line px-2.5 py-2.5">
       <button
@@ -232,15 +311,53 @@ function AccountBlock({
   );
 }
 
+const SIDEBAR_STORAGE_KEY = "ea.sidebar.collapsed";
+
+function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      className="absolute top-5 -right-3 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-line bg-sidebar text-chalk shadow-sm transition-colors duration-150 hover:border-signal hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      <ArrowLeftIcon
+        className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${
+          collapsed ? "rotate-180" : ""
+        }`}
+      />
+    </button>
+  );
+}
+
 export function AppShell() {
   const { user, permissions } = useAuth();
   const location = useLocation();
   const { loggingOut, logout } = useLogout();
   const [navOpen, setNavOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   const [headerPresent, setHeaderPresent] = useState(false);
   const navPanelRef = useRef<HTMLElement>(null);
+
+  const toggleSidebar = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // Storage unavailable — the toggle still works for this session.
+    }
+  };
 
   const headerHost = useMemo(
     () => ({ slot: headerSlot, setPresent: setHeaderPresent }),
@@ -271,15 +388,40 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <aside className="theme-dark fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-sidebar lg:flex">
-        <div className="shrink-0 border-b border-line">
-          <Brand />
+      <aside
+        className={`theme-dark fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-sidebar transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex ${
+          collapsed ? "w-[72px]" : "w-60"
+        }`}
+      >
+        <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
+        <div className="flex h-[72px] shrink-0 items-center border-b border-line">
+          {collapsed ? (
+            <Link
+              to="/"
+              aria-label="Excel Abrasives — Dashboard"
+              title="Dashboard"
+              className="group mx-auto flex cursor-pointer items-center justify-center rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <img
+                src="/brand/logo-chip.png"
+                alt=""
+                width={320}
+                height={320}
+                className="h-9 w-9 shrink-0 rounded-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
+              />
+            </Link>
+          ) : (
+            <div className="min-w-0 flex-1">
+              <Brand />
+            </div>
+          )}
         </div>
-        <SidebarNav permissions={permissions} />
+        <SidebarNav permissions={permissions} collapsed={collapsed} />
         {user ? (
           <AccountBlock
             user={user}
             loggingOut={loggingOut}
+            collapsed={collapsed}
             onChangePassword={() => setPasswordOpen(true)}
             onLogout={() => void logout()}
           />
@@ -327,7 +469,11 @@ export function AppShell() {
         </div>
       ) : null}
 
-      <div className="flex min-h-screen min-w-0 flex-col lg:pl-60">
+      <div
+        className={`flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+          collapsed ? "lg:pl-[72px]" : "lg:pl-60"
+        }`}
+      >
         <header className="theme-dark sticky top-0 z-20 border-b border-line bg-sidebar">
           <div className="mx-auto flex min-h-20 w-full max-w-[1440px] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8 lg:py-4">
             <button

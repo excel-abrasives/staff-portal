@@ -12,7 +12,7 @@ export function NotFoundPage() {
           alt=""
           width={320}
           height={320}
-          className="mx-auto h-10 w-10"
+          className="mx-auto h-10 w-10 rounded-full"
         />
         <h1 className="mt-4 text-xl font-bold tracking-[-0.02em] text-ink">Page not found</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">

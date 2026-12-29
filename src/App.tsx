@@ -113,9 +113,9 @@ export default function App() {
                   }
                 />
                 <Route
-                  path="/audit"
+                  path="/activity"
                   element={
-                    <RequirePermission permission={ROUTE_PERMISSIONS.audit.permission}>
+                    <RequirePermission permission={ROUTE_PERMISSIONS.activity.permission}>
                       <AuditPage />
                     </RequirePermission>
                   }

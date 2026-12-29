@@ -120,7 +120,7 @@ export function ExportsPage() {
             </Button>
           ) : null}
           <p className="text-xs leading-relaxed text-muted sm:ml-auto">
-            Each export is recorded in the audit log.
+            Each export is recorded in the activity log.
           </p>
         </div>
       </GlassCard>

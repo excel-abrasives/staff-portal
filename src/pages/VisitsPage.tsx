@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import * as L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import {
   apiDownload,
   apiErrorMessage,
@@ -19,7 +17,6 @@ import { Drawer } from "../components/Drawer";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { fieldLabelClass, inputClass } from "../components/FormField";
 import { DownloadIcon } from "../components/Icons";
-import { GlassCard } from "../components/GlassCard";
 import { PageHeader } from "../components/PageHeader";
 import { ListCount, PagedListFooter } from "../components/PagedListFooter";
 import {
@@ -29,43 +26,24 @@ import {
   QueryErrorState,
 } from "../components/States";
 
-const DEFAULT_CENTER: L.LatLngTuple = [22.0, 78.0];
-const DEFAULT_ZOOM = 5;
-
-function coordinateLabel(lat: number, lng: number, accuracyM: number | null): string {
-  const base = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-  return accuracyM !== null && accuracyM !== undefined ? `${base} ±${accuracyM} m` : base;
+function coordinateLabel(lat: number, lng: number): string {
+  return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 }
 
-function buildPopup(visit: VisitListItem, onView: (id: string) => void): HTMLElement {
-  const root = document.createElement("div");
-  root.className = "min-w-[180px] text-ink";
-
-  const place = document.createElement("p");
-  place.className = "text-sm font-semibold";
-  place.textContent = visit.placeName;
-
-  const exec = document.createElement("p");
-  exec.className = "mt-0.5 text-xs text-muted";
-  exec.textContent = visit.exec.name;
-
-  const when = document.createElement("p");
-  when.className = "mt-0.5 font-mono text-[11px] text-muted";
-  when.textContent = formatIST(visit.checkedInAt);
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "View details";
-  button.className =
-    "mt-2 inline-flex h-8 cursor-pointer items-center rounded-control border border-border bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface-2";
-  L.DomEvent.disableClickPropagation(root);
-  button.addEventListener("click", (event) => {
-    L.DomEvent.stopPropagation(event);
-    onView(visit.id);
-  });
-
-  root.append(place, exec, when, button);
-  return root;
+function LocationLink({ lat, lng }: { lat: number; lng: number }) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return <span className="text-muted">—</span>;
+  }
+  return (
+    <a
+      href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center text-xs font-medium text-ink underline decoration-border underline-offset-2 hover:decoration-ink"
+    >
+      Open in Google Maps
+    </a>
+  );
 }
 
 function DetailItem({
@@ -138,11 +116,14 @@ function VisitDetailDrawer({ visitId, onClose }: { visitId: string; onClose: () 
           <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
             <DetailItem label="Place">{visit.placeName}</DetailItem>
             <DetailItem label="Exec">{visit.exec.name}</DetailItem>
-            <DetailItem label="Customer" mono>
-              {visit.customerId ?? "—"}
+            <DetailItem label="Customer">
+              {visit.customer?.name ?? "—"}
             </DetailItem>
             <DetailItem label="Coordinates" mono>
-              {coordinateLabel(visit.lat, visit.lng, visit.accuracyM)}
+              {coordinateLabel(visit.lat, visit.lng)}
+              <span className="mt-1 block font-sans">
+                <LocationLink lat={visit.lat} lng={visit.lng} />
+              </span>
             </DetailItem>
             <DetailItem label="Checked in" mono>
               {formatIST(visit.checkedInAt)}
@@ -183,41 +164,13 @@ function VisitDetailDrawer({ visitId, onClose }: { visitId: string; onClose: () 
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt className="shrink-0 text-muted">Location</dt>
-                        <dd className="min-w-0 text-right font-mono text-ink tabular-nums">
-                          {coordinateLabel(photo.lat, photo.lng, photo.accuracyM)}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="shrink-0 text-muted">Device</dt>
-                        <dd className="min-w-0 text-right font-mono break-all text-ink">
-                          {photo.deviceId}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="shrink-0 text-muted">Dimensions</dt>
-                        <dd className="min-w-0 text-right font-mono text-ink tabular-nums">
-                          {photo.width}×{photo.height}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="shrink-0 text-muted">File size</dt>
-                        <dd className="min-w-0 text-right font-mono text-ink tabular-nums">
-                          {(photo.bytes / 1024).toFixed(0)} KB
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="shrink-0 text-muted">Received</dt>
-                        <dd className="min-w-0 text-right font-mono text-ink tabular-nums">
-                          {formatIST(photo.receivedAt)}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="shrink-0 text-muted">SHA-256</dt>
-                        <dd
-                          title={photo.sha256}
-                          className="min-w-0 text-right font-mono text-ink"
-                        >
-                          {photo.sha256.slice(0, 12)}…
+                        <dd className="min-w-0 text-right">
+                          <span className="block font-mono text-ink tabular-nums">
+                            {coordinateLabel(photo.lat, photo.lng)}
+                          </span>
+                          <span className="block">
+                            <LocationLink lat={photo.lat} lng={photo.lng} />
+                          </span>
                         </dd>
                       </div>
                     </dl>
@@ -249,16 +202,6 @@ export function VisitsPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markerLayerRef = useRef<L.LayerGroup | null>(null);
-  const fittedKeyRef = useRef<string | null>(null);
-  const openDetailRef = useRef<(id: string) => void>(() => {});
-
-  useEffect(() => {
-    openDetailRef.current = (id: string) => setDetailId(id);
-  }, []);
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -292,60 +235,6 @@ export function VisitsPage() {
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
     [query.data],
   );
-
-  // Initialise the Leaflet map once and keep it in sync with the loaded visits.
-  useEffect(() => {
-    const container = mapContainerRef.current;
-    if (!container) return;
-    const map = L.map(container, { scrollWheelZoom: false });
-    map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-    }).addTo(map);
-    const layer = L.layerGroup().addTo(map);
-    mapRef.current = map;
-    markerLayerRef.current = layer;
-    return () => {
-      map.remove();
-      mapRef.current = null;
-      markerLayerRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    const layer = markerLayerRef.current;
-    if (!map || !layer) return;
-    layer.clearLayers();
-    const points: L.LatLngTuple[] = [];
-    for (const visit of items) {
-      if (!Number.isFinite(visit.lat) || !Number.isFinite(visit.lng)) continue;
-      const point: L.LatLngTuple = [visit.lat, visit.lng];
-      points.push(point);
-      const marker = L.circleMarker(point, {
-        radius: 7,
-        weight: 2,
-        color: "#ffffff",
-        fillColor: "#0e0f13",
-        fillOpacity: 0.9,
-      });
-      marker.bindPopup(buildPopup(visit, (id) => openDetailRef.current(id)));
-      marker.addTo(layer);
-    }
-    const filterKey = `${from}|${to}`;
-    if (points.length > 0) {
-      // Fit only on the first successful load for a filter set; "Load more" keeps the current view.
-      if (fittedKeyRef.current !== filterKey) {
-        map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 12 });
-        fittedKeyRef.current = filterKey;
-      }
-    } else {
-      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-      fittedKeyRef.current = null;
-    }
-  }, [items, from, to]);
 
   const handleExport = async () => {
     if (exporting) return;
@@ -396,15 +285,25 @@ export function VisitsPage() {
       cell: (visit) => visit.photoCount,
     },
     {
-      key: "customerId",
+      key: "location",
+      header: "Location",
+      className: "whitespace-nowrap",
+      cell: (visit) => (
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="font-mono text-xs text-muted tabular-nums">
+            {coordinateLabel(visit.lat, visit.lng)}
+          </span>
+          <LocationLink lat={visit.lat} lng={visit.lng} />
+        </div>
+      ),
+    },
+    {
+      key: "customer",
       header: "Customer",
-      className: "whitespace-nowrap font-mono text-xs text-muted",
-      cell: (visit) =>
-        visit.customerId ? (
-          <span title={visit.customerId}>{visit.customerId.slice(0, 8)}</span>
-        ) : (
-          "—"
-        ),
+      className: "whitespace-nowrap",
+      cell: (visit) => (
+        <span className="text-sm text-ink">{visit.customer?.name ?? "—"}</span>
+      ),
     },
   ];
 
@@ -412,7 +311,7 @@ export function VisitsPage() {
     <div>
       <PageHeader
         title="Visits"
-        subtitle="Field visits from the Android app within your scope. Click a row or map pin to see photos and metadata."
+        subtitle="Field visits from the Android app within your scope. Click a row to see photos and metadata."
         actions={
           hasPermission("reports.export") ? (
             <Button
@@ -472,15 +371,6 @@ export function VisitsPage() {
 
       {exportError ? <ErrorBanner className="mb-4">{exportError}</ErrorBanner> : null}
 
-      <GlassCard as="section" padding="sm" className="mb-4">
-        <div
-          ref={mapContainerRef}
-          role="region"
-          aria-label="Visits map"
-          className="h-[380px] w-full overflow-hidden rounded-card border border-border"
-        />
-      </GlassCard>
-
       {query.isLoading ? (
         <LoadingSkeleton label="Loading visits…" />
       ) : query.isError && !query.isFetchNextPageError ? (
@@ -499,7 +389,7 @@ export function VisitsPage() {
             caption="Field visits"
             rowLabel={(visit) => `View visit at ${visit.placeName}`}
             onRowClick={(visit) => setDetailId(visit.id)}
-            minWidthClass="min-w-[760px]"
+            minWidthClass="min-w-[980px]"
             empty={
               <EmptyState
                 title={hasFilters ? "No visits in this range" : "No visits yet"}

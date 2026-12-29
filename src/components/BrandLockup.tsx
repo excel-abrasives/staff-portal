@@ -22,7 +22,7 @@ export function BrandLockup({
         alt=""
         width={320}
         height={320}
-        className={`${small ? "h-9 w-9" : compact ? "h-10 w-10" : "h-11 w-11"} shrink-0 ${imageClassName}`.trim()}
+        className={`${small ? "h-9 w-9" : compact ? "h-10 w-10" : "h-11 w-11"} shrink-0 rounded-full ${imageClassName}`.trim()}
       />
       <div className="flex min-w-0 flex-col">
         <span

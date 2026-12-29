@@ -47,24 +47,23 @@ export function LoginPage() {
   const nextParam = safeNextPath(searchParams.get("next"));
   const target = nextParam ?? firstAllowedPath(permissions);
 
-  if (isLoading) {
-    return (
-      <div className="grid-bg flex min-h-screen items-center justify-center bg-ink px-4 py-10">
-        <div className="w-full max-w-sm">
-          <div className="mb-6">
-            <BrandLockup />
-          </div>
-          <div className="theme-dark">
-            <LoadingSkeleton label="Checking your session…" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (session) {
     return <Navigate to={target} replace />;
   }
+
+  const loadingPanel = (
+    <>
+      <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink">
+        Staff sign in
+      </h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        Use your staff account to manage the website and sales.
+      </p>
+      <div className="mt-6 flex flex-col gap-4">
+        <LoadingSkeleton label="Checking your session…" />
+      </div>
+    </>
+  );
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -84,6 +83,45 @@ export function LoginPage() {
       setSubmitting(false);
     }
   };
+
+  const formPanel = (
+    <>
+      <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink">
+        Staff sign in
+      </h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        Use your staff account to manage the website and sales.
+      </p>
+      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
+        <FormField label="Email" htmlFor="login-email" required>
+          <IconInput
+            id="login-email"
+            type="email"
+            autoComplete="username"
+            icon={<MailIcon className="h-4 w-4" />}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            disabled={submitting}
+            className="rounded-control!"/>
+        </FormField>
+        <FormField label="Password" htmlFor="login-password" required>
+          <div className="[&_button]:rounded-xs">
+            <PasswordInput
+              id="login-password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={submitting}
+              className="rounded-control!"/>
+          </div>
+        </FormField>
+        {error ? <ErrorBanner>{error}</ErrorBanner> : null}
+        <Button type="submit" loading={submitting} className="w-full rounded-control!">
+          {submitting ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+    </>
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-ink text-chalk lg:grid lg:grid-cols-[3fr_2fr]">
@@ -149,42 +187,7 @@ export function LoginPage() {
               className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.75)_0%,rgba(255,255,255,0.22)_28%,rgba(255,255,255,0)_48%,rgba(255,255,255,0.28)_100%)]"
             />
             <div className="relative">
-              <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink">
-                Staff sign in
-              </h1>
-              <p className="mt-2 text-sm leading-relaxed text-muted">
-                Use your staff account to manage the website and sales.
-              </p>
-              <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
-                <FormField label="Email" htmlFor="login-email" required>
-                  <IconInput
-                    id="login-email"
-                    type="email"
-                    autoComplete="username"
-                    icon={<MailIcon className="h-4 w-4" />}
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    disabled={submitting}
-                    className="rounded-control!"
-                  />
-                </FormField>
-                <FormField label="Password" htmlFor="login-password" required>
-                  <div className="[&_button]:rounded-xs">
-                    <PasswordInput
-                      id="login-password"
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      disabled={submitting}
-                      className="rounded-control!"
-                    />
-                  </div>
-                </FormField>
-                {error ? <ErrorBanner>{error}</ErrorBanner> : null}
-                <Button type="submit" loading={submitting} className="w-full rounded-control!">
-                  {submitting ? "Signing in…" : "Sign in"}
-                </Button>
-              </form>
+              {isLoading ? loadingPanel : formPanel}
             </div>
           </div>
 

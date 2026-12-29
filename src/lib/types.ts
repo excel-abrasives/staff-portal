@@ -153,27 +153,6 @@ export interface Enquiry {
   createdAt: string;
 }
 
-export interface PageRow {
-  id: string;
-  slug: string;
-  title: string;
-  body: string;
-  seoTitle: string | null;
-  seoDescription: string | null;
-  isPublished: boolean;
-  updatedAt: string;
-  createdAt: string;
-}
-
-export interface RedirectRow {
-  id: string;
-  fromPath: string;
-  toPath: string;
-  statusCode: number;
-  note: string | null;
-  createdAt: string;
-}
-
 export interface UploadResult {
   key: string;
   url: string;
@@ -462,6 +441,7 @@ export interface VisitListItem {
   id: string;
   exec: { id: string; name: string };
   customerId: string | null;
+  customer: { id: string; name: string } | null;
   placeName: string;
   lat: number;
   lng: number;
@@ -803,6 +783,7 @@ export interface VisitDetail {
   id: string;
   exec: { id: string; name: string };
   customerId: string | null;
+  customer: { id: string; name: string } | null;
   placeName: string;
   lat: number;
   lng: number;
