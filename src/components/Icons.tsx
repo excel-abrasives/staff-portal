@@ -138,6 +138,16 @@ export function SlidersIcon(props: IconProps) {
   );
 }
 
+export function WalletIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="7" width="18" height="12" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M15.5 13.5h.01" />
+    </svg>
+  );
+}
+
 export function PlusIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

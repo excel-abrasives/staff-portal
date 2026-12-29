@@ -29,8 +29,6 @@ interface SettingsFormState {
   analyticsBase: Record<string, unknown>;
   ga4Id: string;
   enquiryRecipients: string[];
-  payment: { upiVpa: string; payeeName: string; upiNoteTemplate: string };
-  piNumbering: { format: string; fyStartMonth: string; seqPadding: string };
   taxDefaults: { defaultGstPct: string; stateCode: string };
 }
 
@@ -47,16 +45,6 @@ function fromSettings(data: SettingsData): SettingsFormState {
     analyticsBase: { ...data.analytics },
     ga4Id: typeof data.analytics.ga4Id === "string" ? data.analytics.ga4Id : "",
     enquiryRecipients: data.enquiryRecipients.length > 0 ? [...data.enquiryRecipients] : [""],
-    payment: {
-      upiVpa: data.payment.upiVpa ?? "",
-      payeeName: data.payment.payeeName ?? "",
-      upiNoteTemplate: data.payment.upiNoteTemplate ?? "",
-    },
-    piNumbering: {
-      format: data.piNumbering.format ?? "",
-      fyStartMonth: String(data.piNumbering.fyStartMonth ?? 4),
-      seqPadding: String(data.piNumbering.seqPadding ?? 4),
-    },
     taxDefaults: {
       defaultGstPct: String(data.taxDefaults.defaultGstPct ?? 0),
       stateCode: data.taxDefaults.stateCode ?? "",
@@ -64,7 +52,7 @@ function fromSettings(data: SettingsData): SettingsFormState {
   };
 }
 
-const SETTINGS_SUBTITLE = "Company details, contact information, payment, PI numbering and tax defaults.";
+const SETTINGS_SUBTITLE = "Company details, contact information and tax defaults.";
 
 export function SettingsPage() {
   const query = useQuery({
@@ -115,10 +103,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     setForm((previous) => ({ ...previous, contact: { ...previous.contact, [key]: value } }));
   const setSocial = (key: keyof SettingsFormState["socials"], value: string) =>
     setForm((previous) => ({ ...previous, socials: { ...previous.socials, [key]: value } }));
-  const setPayment = (key: keyof SettingsFormState["payment"], value: string) =>
-    setForm((previous) => ({ ...previous, payment: { ...previous.payment, [key]: value } }));
-  const setPiNumbering = (key: keyof SettingsFormState["piNumbering"], value: string) =>
-    setForm((previous) => ({ ...previous, piNumbering: { ...previous.piNumbering, [key]: value } }));
   const setTaxDefaults = (key: keyof SettingsFormState["taxDefaults"], value: string) =>
     setForm((previous) => ({ ...previous, taxDefaults: { ...previous.taxDefaults, [key]: value } }));
 
@@ -132,14 +116,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     setFormError(null);
     const errors: Record<string, string> = {};
 
-    const fyStartMonth = Number(form.piNumbering.fyStartMonth);
-    if (!Number.isInteger(fyStartMonth) || fyStartMonth < 1 || fyStartMonth > 12) {
-      errors["piNumbering.fyStartMonth"] = "Enter a whole number from 1 to 12";
-    }
-    const seqPadding = Number(form.piNumbering.seqPadding);
-    if (!Number.isInteger(seqPadding) || seqPadding < 1 || seqPadding > 6) {
-      errors["piNumbering.seqPadding"] = "Enter a whole number from 1 to 6";
-    }
     const defaultGstPct = Number(form.taxDefaults.defaultGstPct);
     if (!Number.isFinite(defaultGstPct) || defaultGstPct < 0 || defaultGstPct > 100) {
       errors["taxDefaults.defaultGstPct"] = "Enter a percentage from 0 to 100";
@@ -173,25 +149,12 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     if (ga4Id) analytics.ga4Id = ga4Id;
     else delete analytics.ga4Id;
 
-    const payment: { upiVpa: string; payeeName: string; upiNoteTemplate?: string } = {
-      upiVpa: form.payment.upiVpa.trim(),
-      payeeName: form.payment.payeeName.trim(),
-    };
-    const noteTemplate = form.payment.upiNoteTemplate.trim();
-    if (noteTemplate) payment.upiNoteTemplate = noteTemplate;
-
     const payload = {
       company,
       contact,
       socials,
       analytics,
       enquiryRecipients: recipients,
-      payment,
-      piNumbering: {
-        format: form.piNumbering.format.trim(),
-        fyStartMonth,
-        seqPadding,
-      },
       taxDefaults: {
         defaultGstPct,
         stateCode: form.taxDefaults.stateCode.trim(),
@@ -419,77 +382,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             </div>
           </div>
         </SectionCard>
-
-        <Section
-          title="Payments"
-          description="UPI and bank-transfer details shown on proforma invoices and the payment page. Leave bank fields blank to hide them."
-        >
-          {input("settings-payment-vpa", "UPI VPA", "payment.upiVpa", form.payment.upiVpa, (v) => setPayment("upiVpa", v))}
-          {input("settings-payment-payee", "Payee name", "payment.payeeName", form.payment.payeeName, (v) => setPayment("payeeName", v))}
-          {input(
-            "settings-payment-note",
-            "UPI note template",
-            "payment.upiNoteTemplate",
-            form.payment.upiNoteTemplate,
-            (v) => setPayment("upiNoteTemplate", v),
-            { hint: "Optional transaction note for UPI payments." },
-          )}
-          <p className="text-sm font-semibold text-ink sm:col-span-2">Bank transfer (RTGS/NEFT)</p>
-          {input("settings-company-account-name", "Account name", "company.accountName", form.company.accountName, (v) => setCompany("accountName", v), {
-            hint: "Name on the bank account",
-          })}
-          {input("settings-company-bank-name", "Bank name", "company.bankName", form.company.bankName, (v) => setCompany("bankName", v))}
-          {input("settings-company-account-number", "Account number", "company.accountNumber", form.company.accountNumber, (v) => setCompany("accountNumber", v), {
-            hint: "9–18 digits",
-            icon: <HashIcon className="h-4 w-4" />,
-          })}
-          {input("settings-company-ifsc", "IFSC", "company.ifsc", form.company.ifsc, (v) => setCompany("ifsc", v.toUpperCase()), {
-            hint: "e.g. SBIN0123456",
-            icon: <HashIcon className="h-4 w-4" />,
-          })}
-          {input("settings-company-branch", "Branch", "company.branch", form.company.branch, (v) => setCompany("branch", v))}
-        </Section>
-
-        <Section title="PI numbering">
-          {input(
-            "settings-pi-format",
-            "Format",
-            "piNumbering.format",
-            form.piNumbering.format,
-            (v) => setPiNumbering("format", v),
-            { required: true, hint: "e.g. EA/PI/{FY}/{SEQ}" },
-          )}
-          {input(
-            "settings-pi-fy-month",
-            "FY start month",
-            "piNumbering.fyStartMonth",
-            form.piNumbering.fyStartMonth,
-            (v) => setPiNumbering("fyStartMonth", v),
-            {
-              type: "number",
-              min: 1,
-              max: 12,
-              required: true,
-              hint: "1–12 (April = 4).",
-              icon: <HashIcon className="h-4 w-4" />,
-            },
-          )}
-          {input(
-            "settings-pi-padding",
-            "Sequence padding",
-            "piNumbering.seqPadding",
-            form.piNumbering.seqPadding,
-            (v) => setPiNumbering("seqPadding", v),
-            {
-              type: "number",
-              min: 1,
-              max: 6,
-              required: true,
-              hint: "1–6 digits.",
-              icon: <HashIcon className="h-4 w-4" />,
-            },
-          )}
-        </Section>
 
         <Section title="Tax defaults">
           {input(

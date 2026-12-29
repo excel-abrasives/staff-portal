@@ -24,10 +24,9 @@ import { ProductEditorPage } from "./pages/ProductEditorPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { IndustriesPage } from "./pages/IndustriesPage";
 import { EnquiriesPage } from "./pages/EnquiriesPage";
-import { PagesPage } from "./pages/PagesPage";
-import { RedirectsPage } from "./pages/RedirectsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { PaymentsSettingsPage } from "./pages/PaymentsSettingsPage";
 import { TransportersPage } from "./pages/TransportersPage";
 
 export default function App() {
@@ -214,6 +213,14 @@ export default function App() {
                   element={
                     <RequirePermission permission={ROUTE_PERMISSIONS.settings.permission}>
                       <SettingsPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/payments"
+                  element={
+                    <RequirePermission permission={ROUTE_PERMISSIONS.settings.permission}>
+                      <PaymentsSettingsPage />
                     </RequirePermission>
                   }
                 />

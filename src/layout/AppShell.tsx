@@ -23,11 +23,11 @@ import {
   LogoutIcon,
   MapPinIcon,
   MenuIcon,
-  RedirectIcon,
   ShieldIcon,
   SlidersIcon,
   TruckIcon,
   UsersIcon,
+  WalletIcon,
 } from "../components/Icons";
 import { PageHeaderHostContext } from "./headerHost";
 
@@ -72,6 +72,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/users", label: "Users", ...ROUTE_PERMISSIONS.users, icon: UsersIcon },
       { to: "/transporters", label: "Transporters", ...ROUTE_PERMISSIONS.transporters, icon: TruckIcon },
+      { to: "/payments", label: "Payments", ...ROUTE_PERMISSIONS.settings, icon: WalletIcon },
       { to: "/settings", label: "Settings", ...ROUTE_PERMISSIONS.settings, icon: SlidersIcon },
     ],
   },
@@ -100,11 +101,11 @@ function pageTitle(pathname: string): string {
   if (pathname === "/approvals") return "Approvals";
   if (pathname === "/dispatch") return "Dispatch";
   if (pathname === "/visits") return "Visits";
-  if (pathname === "/audit") return "Audit log";
   if (pathname === "/exports") return "Exports";
   if (pathname === "/users") return "Users";
   if (pathname === "/transporters") return "Transporters";
   if (pathname === "/settings") return "Settings";
+  if (pathname === "/payments") return "Payments";
   return "Excel Abrasives";
 }
 
