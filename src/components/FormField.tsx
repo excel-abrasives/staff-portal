@@ -133,7 +133,7 @@ export function PasswordInput({ className = "", ...props }: PasswordInputProps) 
   );
 }
 
-export const selectClass = `${inputClass} pr-8`;
+export const selectClass = `${inputClass} pr-10`;
 
 interface FormFieldProps {
   label: string;

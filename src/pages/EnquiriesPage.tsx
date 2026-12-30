@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiErrorMessage, apiGet, apiPatch } from "../lib/api";
+import { apiDelete, apiErrorMessage, apiGet, apiPatch } from "../lib/api";
 import { formatIST } from "../lib/format";
 import { useAuth } from "../lib/auth";
 import type { Enquiry, EnquiryStatus, Paged } from "../lib/types";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Drawer } from "../components/Drawer";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -27,6 +28,25 @@ const TABS: { value: "" | EnquiryStatus; label: string }[] = [
 export function EnquiriesPage() {
   const [status, setStatus] = useState<"" | EnquiryStatus>("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const clearMutation = useMutation({
+    mutationFn: () => apiDelete<{ deleted: number }>("/admin/enquiries/closed"),
+    onSuccess: (data) => {
+      setClearError(null);
+      setClearOpen(false);
+      setSelectedId(null);
+      void queryClient.invalidateQueries({ queryKey: ["admin-enquiries"] });
+      toast.show(
+        data.deleted === 1 ? "Removed 1 closed enquiry" : `Removed ${data.deleted} closed enquiries`,
+      );
+    },
+    onError: (err) => {
+      setClearError(apiErrorMessage(err));
+    },
+  });
 
   const query = useInfiniteQuery({
     queryKey: ["admin-enquiries", status],
@@ -111,6 +131,19 @@ export function EnquiriesPage() {
           nouns={{ one: "enquiry", many: "enquiries" }}
           verb="Loaded"
         />
+        <div className="ml-auto">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={clearMutation.isPending}
+            onClick={() => {
+              setClearError(null);
+              setClearOpen(true);
+            }}
+          >
+            Clear closed enquiries
+          </Button>
+        </div>
       </div>
 
       {query.isLoading ? (
@@ -166,6 +199,24 @@ export function EnquiriesPage() {
           key={selectedId}
           enquiryId={selectedId}
           onClose={() => setSelectedId(null)}
+        />
+      ) : null}
+
+      {clearOpen ? (
+        <ConfirmDialog
+          open
+          title="Clear closed enquiries?"
+          message="This permanently removes every closed enquiry from the list and the database. New and read enquiries are not affected. This cannot be undone."
+          confirmLabel="Clear closed"
+          tone="danger"
+          loading={clearMutation.isPending}
+          error={clearError}
+          onCancel={() => {
+            if (clearMutation.isPending) return;
+            setClearOpen(false);
+            setClearError(null);
+          }}
+          onConfirm={() => clearMutation.mutate()}
         />
       ) : null}
     </div>
