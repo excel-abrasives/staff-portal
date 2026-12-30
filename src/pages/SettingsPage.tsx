@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiGet, apiPatch, parseFieldErrors } from "../lib/api";
 import type { SettingsData } from "../lib/types";
 import { Button } from "../components/Button";
-import { ErrorBanner, FieldError } from "../components/ErrorBanner";
+import { ErrorBanner } from "../components/ErrorBanner";
 import { SectionCard } from "../components/GlassCard";
 import { FormField, IconInput, inputClass, textareaClass } from "../components/FormField";
 import {
@@ -11,10 +11,8 @@ import {
   HashIcon,
   LinkIcon,
   MailIcon,
-  MinusIcon,
   PercentIcon,
   PhoneIcon,
-  PlusIcon,
   SaveIcon,
   TagIcon,
 } from "../components/Icons";
@@ -28,7 +26,6 @@ interface SettingsFormState {
   socials: { instagram: string; linkedin: string; youtube: string; facebook: string };
   analyticsBase: Record<string, unknown>;
   ga4Id: string;
-  enquiryRecipients: string[];
   taxDefaults: { defaultGstPct: string; stateCode: string };
 }
 
@@ -44,7 +41,6 @@ function fromSettings(data: SettingsData): SettingsFormState {
     },
     analyticsBase: { ...data.analytics },
     ga4Id: typeof data.analytics.ga4Id === "string" ? data.analytics.ga4Id : "",
-    enquiryRecipients: data.enquiryRecipients.length > 0 ? [...data.enquiryRecipients] : [""],
     taxDefaults: {
       defaultGstPct: String(data.taxDefaults.defaultGstPct ?? 0),
       stateCode: data.taxDefaults.stateCode ?? "",
@@ -106,11 +102,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
   const setTaxDefaults = (key: keyof SettingsFormState["taxDefaults"], value: string) =>
     setForm((previous) => ({ ...previous, taxDefaults: { ...previous.taxDefaults, [key]: value } }));
 
-  const recipientErrors = Object.entries(fieldErrors)
-    .filter(([key]) => key === "enquiryRecipients" || key.startsWith("enquiryRecipients."))
-    .map(([, message]) => message);
-  const recipientError = recipientErrors.length > 0 ? [...new Set(recipientErrors)].join("; ") : undefined;
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
@@ -120,13 +111,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     if (!Number.isFinite(defaultGstPct) || defaultGstPct < 0 || defaultGstPct > 100) {
       errors["taxDefaults.defaultGstPct"] = "Enter a percentage from 0 to 100";
     }
-    const recipients = form.enquiryRecipients.map((value) => value.trim());
-    if (recipients.length === 0) {
-      errors["enquiryRecipients"] = "At least one recipient is required";
-    } else if (recipients.some((value) => value === "")) {
-      errors["enquiryRecipients"] = "Enter an email address or remove the blank recipient";
-    }
-
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       setFormError("Please fix the highlighted fields.");
@@ -154,7 +138,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       contact,
       socials,
       analytics,
-      enquiryRecipients: recipients,
       taxDefaults: {
         defaultGstPct,
         stateCode: form.taxDefaults.stateCode.trim(),
@@ -309,79 +292,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             { hint: "e.g. G-XXXXXXXXXX" },
           )}
         </Section>
-
-        <SectionCard
-          title="Enquiry recipients"
-          description="New website enquiries are emailed to these addresses. At least one is required."
-          headerBorder={false}
-        >
-          <div className="mt-4 flex flex-col gap-2">
-            {form.enquiryRecipients.map((recipient, index) => (
-              <div key={index} className="flex flex-wrap items-end gap-2">
-                <div className="min-w-[220px] flex-1">
-                  <FormField label={`Recipient ${index + 1}`} htmlFor={`settings-recipient-${index}`}>
-                    <IconInput
-                      id={`settings-recipient-${index}`}
-                      type="email"
-                      value={recipient}
-                      onChange={(event) =>
-                        setForm((previous) => ({
-                          ...previous,
-                          enquiryRecipients: previous.enquiryRecipients.map((value, itemIndex) =>
-                            itemIndex === index ? event.target.value : value,
-                          ),
-                        }))
-                      }
-                      icon={<MailIcon className="h-4 w-4" />}
-                    />
-                  </FormField>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-danger"
-                  icon={<MinusIcon className="h-3.5 w-3.5 shrink-0" />}
-                  disabled={form.enquiryRecipients.length <= 1}
-                  disabledReason={
-                    form.enquiryRecipients.length <= 1 ? "At least one recipient is required" : undefined
-                  }
-                  aria-describedby={
-                    form.enquiryRecipients.length <= 1 ? "settings-recipient-min-hint" : undefined
-                  }
-                  onClick={() =>
-                    setForm((previous) => ({
-                      ...previous,
-                      enquiryRecipients: previous.enquiryRecipients.filter((_, itemIndex) => itemIndex !== index),
-                    }))
-                  }
-                >
-                  Remove
-                </Button>
-              </div>
-            ))}
-            {form.enquiryRecipients.length <= 1 ? (
-              <p id="settings-recipient-min-hint" className="text-xs text-muted">
-                At least one recipient is required.
-              </p>
-            ) : null}
-            {recipientError ? <FieldError>{recipientError}</FieldError> : null}
-            <div>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<PlusIcon className="h-4 w-4 shrink-0" />}
-                onClick={() =>
-                  setForm((previous) => ({
-                    ...previous,
-                    enquiryRecipients: [...previous.enquiryRecipients, ""],
-                  }))
-                }
-              >
-                Add recipient
-              </Button>
-            </div>
-          </div>
-        </SectionCard>
 
         <Section title="Tax defaults">
           {input(

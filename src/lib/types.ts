@@ -194,7 +194,6 @@ export interface SettingsData {
     facebook?: string;
   };
   analytics: Record<string, unknown>;
-  enquiryRecipients: string[];
   payment: {
     upiVpa: string;
     payeeName: string;
