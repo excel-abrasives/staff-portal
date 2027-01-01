@@ -4,7 +4,6 @@ import {
   formatPercent,
   lineTotalPaise,
   parseMoneyPaise,
-  parseQtyMilli,
   taxPaise,
 } from "./money";
 import type { DispatchRule, ProformaItem, ProformaItemPayload } from "./types";
@@ -36,12 +35,29 @@ export function blankItemDraft(): ProformaItemDraft {
     variantId: "",
     itemName: "",
     specText: "",
-    qty: "1.000",
+    qty: "1",
     unit: "PCS",
     rate: "",
     taxPct: "18.00",
     nameTouched: false,
   };
+}
+
+export const QTY_WHOLE_NUMBER_MESSAGE = "Quantity must be a whole number (1 or more).";
+
+/** Keep only the leading whole-number digits; decimals and non-digits are rejected as typed. */
+export function sanitizeQtyInput(raw: string): string {
+  const match = /^\d+/.exec(raw.trim());
+  return match ? match[0] : "";
+}
+
+/** Parse a whole-number quantity string (>= 1) or return null. */
+export function parseQtyInt(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) return null;
+  return parsed;
 }
 
 /** Render one spec value as text (objects/arrays as JSON). */
@@ -144,7 +160,7 @@ export function draftFromProformaItem(item: {
   variantId: string | null;
   itemName: string;
   spec: Record<string, unknown>;
-  qty: string;
+  qty: number;
   unit: string;
   rate: string;
   taxPct: string;
@@ -155,7 +171,7 @@ export function draftFromProformaItem(item: {
     variantId: item.variantId ?? "",
     itemName: item.itemName,
     specText: specToText(item.spec),
-    qty: item.qty,
+    qty: String(item.qty),
     unit: item.unit,
     rate: item.rate,
     taxPct: item.taxPct,
@@ -173,7 +189,7 @@ export function draftToPayload(item: ProformaItemDraft): ProformaItemPayload {
     variantId: item.variantId.trim() === "" ? null : item.variantId.trim(),
     itemName: item.itemName.trim(),
     spec: parseSpecText(item.specText),
-    qty: item.qty.trim(),
+    qty: parseQtyInt(item.qty) ?? 0,
     unit: item.unit.trim(),
     rate: item.rate.trim(),
     taxPct: item.taxPct.trim(),
@@ -192,14 +208,13 @@ export function computePreviewTotals(items: ProformaItemDraft[]): PreviewTotals 
   let taxTotalPaise = 0n;
   let valid = items.length > 0;
   for (const item of items) {
-    const qty = parseQtyMilli(item.qty);
+    const qty = parseQtyInt(item.qty);
     const rate = parseMoneyPaise(item.rate);
     const pct = parseMoneyPaise(item.taxPct);
     if (
       qty === null ||
       rate === null ||
       pct === null ||
-      qty <= 0n ||
       rate < 0n ||
       pct < 0n ||
       pct > 10000n
@@ -207,7 +222,7 @@ export function computePreviewTotals(items: ProformaItemDraft[]): PreviewTotals 
       valid = false;
       continue;
     }
-    const line = lineTotalPaise(qty, rate);
+    const line = lineTotalPaise(BigInt(qty), rate);
     subtotalPaise += line;
     taxTotalPaise += taxPaise(line, pct);
   }
@@ -227,8 +242,7 @@ export function validateItemDrafts(items: ProformaItemDraft[]): string | null {
     const label = `Item ${index + 1}`;
     if (!item.productId.trim()) return `${label}: choose a product.`;
     if (!item.itemName.trim()) return `${label}: enter a description.`;
-    const qty = parseQtyMilli(item.qty);
-    if (qty === null || qty <= 0n) return `${label}: enter a valid quantity greater than 0.`;
+    if (parseQtyInt(item.qty) === null) return `${label}: ${QTY_WHOLE_NUMBER_MESSAGE}`;
     if (!item.unit.trim()) return `${label}: enter a unit.`;
     const rate = parseMoneyPaise(item.rate);
     if (rate === null || rate < 0n) return `${label}: enter a valid rate.`;

@@ -441,7 +441,7 @@ export function ProformaDetailPage() {
             key: "dispatchedQty",
             header: "Dispatched",
             className: "whitespace-nowrap font-mono text-xs text-ink tabular-nums",
-            cell: (item) => `${item.dispatchedQty ?? "0.000"} ${item.unit}`,
+            cell: (item) => `${item.dispatchedQty ?? 0} ${item.unit}`,
           },
           {
             key: "remainingQty",

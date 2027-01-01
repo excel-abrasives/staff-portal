@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, isApiErrorStatus } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatIST } from "../lib/format";
-import { formatINR, parseQtyMilli } from "../lib/money";
+import { formatINR } from "../lib/money";
 import { firstAllowedPath } from "../lib/permissions";
 import { ruleLabel } from "../lib/proformaItems";
 import type {
@@ -31,10 +31,7 @@ function DispatchStateCell({ proforma }: { proforma: ProformaDetail }) {
   if (proforma.dispatchState !== "PARTIAL") {
     return <span className="text-sm text-muted">Not dispatched</span>;
   }
-  const remainingLines = proforma.items.filter((item) => {
-    const remainingMilli = parseQtyMilli(item.remainingQty ?? item.qty);
-    return remainingMilli !== null && remainingMilli > 0n;
-  });
+  const remainingLines = proforma.items.filter((item) => (item.remainingQty ?? item.qty) > 0);
   return (
     <div className="flex min-w-[190px] flex-col gap-1">
       <Badge tone="warning">Partially dispatched</Badge>

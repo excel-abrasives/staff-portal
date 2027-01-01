@@ -3,7 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "../lib/api";
 import { formatINR } from "../lib/money";
 import { useDebouncedValue } from "../lib/hooks";
-import { blankItemDraft, computePreviewTotals, type ProformaItemDraft } from "../lib/proformaItems";
+import {
+  blankItemDraft,
+  computePreviewTotals,
+  sanitizeQtyInput,
+  type ProformaItemDraft,
+} from "../lib/proformaItems";
 import type { Paged, ProductCardSales, SalesProductDetail } from "../lib/types";
 import { Button } from "./Button";
 import { FieldError } from "./ErrorBanner";
@@ -338,10 +343,15 @@ function ItemRow({
             </label>
             <input
               id={`${fieldIdBase}-qty`}
-              type="text"
-              inputMode="decimal"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
               value={item.qty}
-              onChange={(event) => onChange({ qty: event.target.value })}
+              onKeyDown={(event) => {
+                if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
+              }}
+              onChange={(event) => onChange({ qty: sanitizeQtyInput(event.target.value) })}
               disabled={disabled}
               className={`${inputClass} font-mono tabular-nums`}
             />

@@ -460,14 +460,14 @@ export interface ProformaItem {
   variantId: string | null;
   itemName: string;
   spec: Record<string, unknown>;
-  qty: string;
+  qty: number;
   unit: string;
   rate: string;
   taxPct: string;
   lineTotal: string;
   sortIndex: number;
-  dispatchedQty: string;
-  remainingQty: string;
+  dispatchedQty: number;
+  remainingQty: number;
 }
 
 export interface ProformaPayment {
@@ -500,7 +500,7 @@ export interface DispatchEntryItem {
   proformaItemId: string;
   itemName: string;
   unit: string;
-  qty: string;
+  qty: number;
 }
 
 export interface DispatchEntry {
@@ -528,7 +528,7 @@ export interface ProformaDispatch {
 
 export interface DispatchMarkItemInput {
   proformaItemId: string;
-  qty: string;
+  qty: number;
 }
 
 export interface DispatchMarkInput {
@@ -609,7 +609,7 @@ export interface ProformaItemPayload {
   variantId?: string | null;
   itemName: string;
   spec: Record<string, string>;
-  qty: string;
+  qty: number;
   unit: string;
   rate: string;
   taxPct: string;
@@ -710,7 +710,7 @@ export interface PayPiData {
   items: {
     itemName: string;
     spec: Record<string, unknown>;
-    qty: string;
+    qty: number;
     unit: string;
     rate: string;
     taxPct: string;

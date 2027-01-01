@@ -12,8 +12,14 @@ import { fetchTransporters } from "../lib/customers";
 import { nowIstLocalInput, parseIstLocalDateTime } from "../lib/date";
 import { nullIfBlank } from "../lib/format";
 import { invalidateCustomerRelated } from "../lib/invalidate";
-import { formatINR, parseQtyMilli } from "../lib/money";
-import { ruleLabel, specEntries } from "../lib/proformaItems";
+import { formatINR } from "../lib/money";
+import {
+  parseQtyInt,
+  QTY_WHOLE_NUMBER_MESSAGE,
+  ruleLabel,
+  sanitizeQtyInput,
+  specEntries,
+} from "../lib/proformaItems";
 import type {
   Customer,
   DispatchItem,
@@ -44,12 +50,12 @@ function specSummary(spec: unknown): string {
     .join(" · ");
 }
 
-function removedOf(item: ProformaItem): string {
+function removedOf(item: ProformaItem): number {
   return item.remainingQty ?? item.qty;
 }
 
-function dispatchedOf(item: ProformaItem): string {
-  return item.dispatchedQty ?? "0.000";
+function dispatchedOf(item: ProformaItem): number {
+  return item.dispatchedQty ?? 0;
 }
 
 interface LineState {
@@ -85,11 +91,11 @@ export function DispatchDrawer({
   const [lines, setLines] = useState<Record<string, LineState>>(() => {
     const initial: Record<string, LineState> = {};
     for (const item of proforma.items) {
-      const remainingMilli = parseQtyMilli(removedOf(item));
-      const available = remainingMilli !== null && remainingMilli > 0n;
+      const remaining = removedOf(item);
+      const available = remaining > 0;
       initial[item.id] = {
         checked: available,
-        qty: available ? removedOf(item) : "0.000",
+        qty: available ? String(remaining) : "0",
       };
     }
     return initial;
@@ -133,17 +139,15 @@ export function DispatchDrawer({
   const lineErrors: Record<string, string> = {};
   const included = proforma.items.filter((item) => {
     const state = lines[item.id];
-    const remainingMilli = parseQtyMilli(removedOf(item));
-    return Boolean(state?.checked) && remainingMilli !== null && remainingMilli > 0n;
+    return Boolean(state?.checked) && removedOf(item) > 0;
   });
   for (const item of included) {
     const state = lines[item.id];
     const remaining = removedOf(item);
-    const remainingMilli = parseQtyMilli(remaining);
-    const qtyMilli = parseQtyMilli(state?.qty ?? "");
-    if (qtyMilli === null || qtyMilli <= 0n) {
-      lineErrors[item.id] = "Enter a quantity greater than 0 (up to 3 decimals).";
-    } else if (remainingMilli === null || qtyMilli > remainingMilli) {
+    const qty = parseQtyInt(state?.qty ?? "");
+    if (qty === null) {
+      lineErrors[item.id] = QTY_WHOLE_NUMBER_MESSAGE;
+    } else if (qty > remaining) {
       lineErrors[item.id] = `Quantity exceeds remaining (${remaining} ${item.unit}).`;
     }
   }
@@ -197,7 +201,7 @@ export function DispatchDrawer({
       notes: nullIfBlank(notes),
       items: included.map((item) => ({
         proformaItemId: item.id,
-        qty: (lines[item.id]?.qty ?? "").trim(),
+        qty: parseQtyInt(lines[item.id]?.qty ?? "") ?? 0,
       })),
     };
 
@@ -286,8 +290,7 @@ export function DispatchDrawer({
           {proforma.items.map((item) => {
             const state = lines[item.id] ?? { checked: false, qty: "" };
             const remaining = removedOf(item);
-            const remainingMilli = parseQtyMilli(remaining);
-            const available = remainingMilli !== null && remainingMilli > 0n;
+            const available = remaining > 0;
             const lineError = state.checked ? lineErrors[item.id] : undefined;
             const spec = specSummary(item.spec);
             const checkboxId = `dispatch-item-${item.id}`;
@@ -309,7 +312,7 @@ export function DispatchDrawer({
                       updateLine(item.id, {
                         checked: event.target.checked,
                         ...(event.target.checked && !state.qty.trim()
-                          ? { qty: remaining }
+                          ? { qty: String(remaining) }
                           : {}),
                       })
                     }
@@ -344,12 +347,20 @@ export function DispatchDrawer({
                         <input
                           id={qtyId}
                           type="number"
-                          min="0.001"
+                          inputMode="numeric"
+                          min={1}
                           max={remaining}
-                          step="0.001"
+                          step={1}
                           value={state.qty}
                           disabled={!state.checked || saving}
-                          onChange={(event) => updateLine(item.id, { qty: event.target.value })}
+                          onKeyDown={(event) => {
+                            if (["e", "E", "+", "-", ".", ","].includes(event.key)) {
+                              event.preventDefault();
+                            }
+                          }}
+                          onChange={(event) =>
+                            updateLine(item.id, { qty: sanitizeQtyInput(event.target.value) })
+                          }
                           className={`${inputClass} font-mono tabular-nums`}
                         />
                       </div>

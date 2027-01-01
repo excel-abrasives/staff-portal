@@ -51,7 +51,7 @@ export function isZeroDecimal(value: string | null | undefined): boolean {
 
 /**
  * Exact decimal helpers for live PI previews (BigInt integer arithmetic, never floats).
- * Quantities are stored in thousandths; money and percentages in paise/hundredths.
+ * Money and percentages are stored in paise/hundredths; quantities are whole numbers.
  */
 const DECIMAL_RE = /^(-?)(\d+)(?:\.(\d+))?$/;
 
@@ -69,11 +69,6 @@ function parseScaled(value: string, scale: number): bigint | null {
   return sign * BigInt(combined);
 }
 
-/** Parse a quantity string (up to 3 decimals) into thousandths: "1.500" → 1500n. */
-export function parseQtyMilli(value: string): bigint | null {
-  return parseScaled(value, 3);
-}
-
 /** Parse a money/decimal string (up to 2 decimals) into paise: "100.15" → 10015n. */
 export function parseMoneyPaise(value: string): bigint | null {
   return parseScaled(value, 2);
@@ -88,9 +83,9 @@ export function formatPaise(paise: bigint): string {
   return `${negative ? "-" : ""}${whole.toString()}.${fraction}`;
 }
 
-/** Line total in paise (half-up): (qtyMilli × ratePaise + 500) / 1000. */
-export function lineTotalPaise(qtyMilli: bigint, ratePaise: bigint): bigint {
-  return (qtyMilli * ratePaise + 500n) / 1000n;
+/** Line total in paise: whole-number qty × rate in paise. */
+export function lineTotalPaise(qty: bigint, ratePaise: bigint): bigint {
+  return qty * ratePaise;
 }
 
 /** Tax amount in paise (half-up): (linePaise × pctHundredths + 5000) / 10000. */

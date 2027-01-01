@@ -59,7 +59,7 @@ export interface ProformaPdfData {
   items: {
     itemName: string;
     spec: Record<string, unknown>;
-    qty: string;
+    qty: number;
     unit: string;
     rate: string;
     taxPct: string;
