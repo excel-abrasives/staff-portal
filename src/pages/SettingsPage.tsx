@@ -26,6 +26,7 @@ interface SettingsFormState {
   socials: { instagram: string; linkedin: string; youtube: string; facebook: string };
   analyticsBase: Record<string, unknown>;
   ga4Id: string;
+  enquiryRecipients: string;
   taxDefaults: { defaultGstPct: string; stateCode: string };
 }
 
@@ -41,6 +42,7 @@ function fromSettings(data: SettingsData): SettingsFormState {
     },
     analyticsBase: { ...data.analytics },
     ga4Id: typeof data.analytics.ga4Id === "string" ? data.analytics.ga4Id : "",
+    enquiryRecipients: (data.enquiryRecipients ?? []).join(", "),
     taxDefaults: {
       defaultGstPct: String(data.taxDefaults.defaultGstPct ?? 0),
       stateCode: data.taxDefaults.stateCode ?? "",
@@ -111,6 +113,17 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
     if (!Number.isFinite(defaultGstPct) || defaultGstPct < 0 || defaultGstPct > 100) {
       errors["taxDefaults.defaultGstPct"] = "Enter a percentage from 0 to 100";
     }
+
+    const enquiryRecipients = form.enquiryRecipients
+      .split(/[\s,;]+/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (
+      enquiryRecipients.length > 10 ||
+      enquiryRecipients.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+    ) {
+      errors["enquiryRecipients"] = "Enter valid email addresses, separated by commas";
+    }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       setFormError("Please fix the highlighted fields.");
@@ -138,6 +151,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       contact,
       socials,
       analytics,
+      enquiryRecipients,
       taxDefaults: {
         defaultGstPct,
         stateCode: form.taxDefaults.stateCode.trim(),
@@ -290,6 +304,20 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
             form.ga4Id,
             (v) => setForm((previous) => ({ ...previous, ga4Id: v })),
             { hint: "e.g. G-XXXXXXXXXX" },
+          )}
+        </Section>
+
+        <Section title="Enquiry alerts" description="New website enquiries are emailed to these addresses. Leave blank for no email alerts.">
+          {input(
+            "settings-enquiry-recipients",
+            "Alert email addresses",
+            "enquiryRecipients",
+            form.enquiryRecipients,
+            (v) => setForm((previous) => ({ ...previous, enquiryRecipients: v })),
+            {
+              hint: "Comma-separated, e.g. info@excelabrasive.com, sales@excelabrasive.com",
+              icon: <MailIcon className="h-4 w-4" />,
+            },
           )}
         </Section>
 
