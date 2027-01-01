@@ -1,8 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { firstAllowedPath } from "../lib/permissions";
-import { ErrorState, ForbiddenState, LoadingSkeleton } from "./States";
+import { ErrorState, LoadingSkeleton } from "./States";
 
 export function RequireAuth() {
   const { session, isLoading, isError, errorMessage, retry, refresh } = useAuth();
@@ -31,8 +30,8 @@ export function RequireAuth() {
     );
   }
   if (!session) {
-    const next = `${location.pathname}${location.search}`;
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+    // No return-to-page after login: signing in always lands on the dashboard.
+    return <Navigate to="/login" replace />;
   }
   return <Outlet />;
 }
@@ -44,9 +43,11 @@ export function RequirePermission({
   permission: string;
   children: ReactNode;
 }) {
-  const { hasPermission, permissions } = useAuth();
+  const { hasPermission } = useAuth();
   if (!hasPermission(permission)) {
-    return <ForbiddenState permission={permission} homePath={firstAllowedPath(permissions)} />;
+    // Inaccessible pages bounce to the dashboard — never render a privileged
+    // screen (the server enforces the same rule on every API call).
+    return <Navigate to="/" replace />;
   }
   return <>{children}</>;
 }
@@ -59,9 +60,9 @@ export function RequireAnyPermission({
   permissions: readonly string[];
   children: ReactNode;
 }) {
-  const { hasPermission, permissions } = useAuth();
+  const { hasPermission } = useAuth();
   if (!required.some((flag) => hasPermission(flag))) {
-    return <ForbiddenState permission={required.join(" or ")} homePath={firstAllowedPath(permissions)} />;
+    return <Navigate to="/" replace />;
   }
   return <>{children}</>;
 }

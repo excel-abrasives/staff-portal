@@ -1,5 +1,5 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { AuthProvider } from "./lib/auth";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./lib/auth";
 import { ROUTE_PERMISSIONS } from "./lib/permissions";
 import { ToastProvider } from "./components/Toast";
 import { RequireAnyPermission, RequireAuth, RequirePermission } from "./components/RouteGuards";
@@ -28,6 +28,13 @@ import { UsersPage } from "./pages/UsersPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { PaymentsSettingsPage } from "./pages/PaymentsSettingsPage";
 import { TransportersPage } from "./pages/TransportersPage";
+
+/** Unknown URLs: signed-in users bounce to the dashboard; signed-out users see the 404 page. */
+function CatchAllRedirect() {
+  const { session, isLoading } = useAuth();
+  if (isLoading) return null;
+  return session ? <Navigate to="/" replace /> : <NotFoundPage />;
+}
 
 export default function App() {
   return (
@@ -210,7 +217,7 @@ export default function App() {
                 />
               </Route>
             </Route>
-            <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={<CatchAllRedirect />} />
           </Routes>
         </ToastProvider>
       </AuthProvider>
