@@ -18,7 +18,7 @@ interface AuthContextValue {
   isError: boolean;
   errorMessage: string | null;
   retry: () => void;
-  login: (email: string, password: string) => Promise<Session>;
+  login: (identifier: string, password: string) => Promise<Session>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   hasPermission: (flag: string) => boolean;
@@ -63,8 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      await apiPost<Session>("/auth/login", { email, password });
+    async (identifier: string, password: string) => {
+      await apiPost<Session>("/auth/login", { identifier, password });
       const me = await apiGet<Session>("/auth/me");
       queryClient.setQueryData(["me"], me);
       return me;

@@ -1,27 +1,13 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { apiErrorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { firstAllowedPath } from "../lib/permissions";
 import { Button } from "../components/Button";
 import { BrandLockup } from "../components/BrandLockup";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FormField, IconInput, PasswordInput } from "../components/FormField";
 import { MailIcon } from "../components/Icons";
 import { LoadingSkeleton } from "../components/States";
-
-function safeNextPath(raw: string | null): string | null {
-  if (!raw) return null;
-  const value = raw.trim();
-  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.includes("://")) return "/";
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code <= 0x1f || code === 0x7f) return "/";
-  }
-  if (value === "/login" || value.startsWith("/login?") || value.startsWith("/login#")) return null;
-  return value;
-}
 
 const bannerBackground: CSSProperties = {
   backgroundImage: 'url("/brand/login-banner.jpg")',
@@ -36,19 +22,16 @@ const bannerScrim: CSSProperties = {
 };
 
 export function LoginPage() {
-  const { session, isLoading, login, permissions } = useAuth();
+  const { session, isLoading, login } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const nextParam = safeNextPath(searchParams.get("next"));
-  const target = nextParam ?? firstAllowedPath(permissions);
-
+  // Signing in always lands on the dashboard — no return-to-page deep links.
   if (session) {
-    return <Navigate to={target} replace />;
+    return <Navigate to="/" replace />;
   }
 
   const loadingPanel = (
@@ -68,15 +51,14 @@ export function LoginPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!email.trim() || !password) {
-      setError("Enter your email and password.");
+    if (!identifier.trim() || !password) {
+      setError("Enter your email or mobile number and password.");
       return;
     }
     setSubmitting(true);
     try {
-      const authenticated = await login(email.trim(), password);
-      const next = nextParam ?? firstAllowedPath(authenticated.permissions);
-      navigate(next, { replace: true });
+      await login(identifier.trim(), password);
+      navigate("/", { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -93,16 +75,23 @@ export function LoginPage() {
         Use your staff account to manage the website and sales.
       </p>
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
-        <FormField label="Email" htmlFor="login-email" required>
+        <FormField
+          label="Email or mobile"
+          htmlFor="login-identifier"
+          hint="Use your work email or registered mobile number."
+          required
+        >
           <IconInput
-            id="login-email"
-            type="email"
+            id="login-identifier"
+            type="text"
             autoComplete="username"
+            placeholder="Work email or mobile number"
             icon={<MailIcon className="h-4 w-4" />}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
             disabled={submitting}
-            className="rounded-control!"/>
+            className="rounded-control!"
+          />
         </FormField>
         <FormField label="Password" htmlFor="login-password" required>
           <div className="[&_button]:rounded-xs">
