@@ -327,6 +327,9 @@ export interface CustomerImportRow {
   gstin: string | null;
   pan: string | null;
   billingAddress: string | null;
+  salesExecutive: string | null;
+  salesExecutiveContact: string | null;
+  salesExecutiveWarning: string | null;
   existingCustomerId?: string;
   errors: Record<string, string>;
 }

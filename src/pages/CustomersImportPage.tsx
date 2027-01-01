@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   apiDownloadFile,
   apiErrorMessage,
@@ -9,7 +9,6 @@ import {
   isApiErrorStatus,
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fetchAssignableExecutives } from "../lib/customers";
 import { firstAllowedPath } from "../lib/permissions";
 import type {
   CustomerImportCommitResult,
@@ -22,11 +21,11 @@ import { Button } from "../components/Button";
 import { buttonClass } from "../components/buttonStyles";
 import { DataTable, type Column } from "../components/DataTable";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { FormField, inputClass, selectClass } from "../components/FormField";
+import { FormField, inputClass } from "../components/FormField";
 import { GlassCard, SectionCard } from "../components/GlassCard";
 import { DownloadIcon, UploadIcon } from "../components/Icons";
 import { PageHeader } from "../components/PageHeader";
-import { EmptyState, ForbiddenState, InlineLoadError } from "../components/States";
+import { EmptyState, ForbiddenState } from "../components/States";
 import { useToast } from "../components/Toast";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -68,8 +67,6 @@ function describeImportError(err: unknown): string {
     }
     const file = detailsText(err.details?.file);
     if (file) return file;
-    const owner = detailsText(err.details?.ownerId);
-    if (owner) return owner;
     return err.message;
   }
   return apiErrorMessage(err);
@@ -101,13 +98,11 @@ function SummaryCards({ cards }: { cards: SummaryCard[] }) {
 }
 
 export function CustomersImportPage() {
-  const { hasPermission, permissions } = useAuth();
+  const { permissions } = useAuth();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const canAssign = hasPermission("customers.assign");
 
   const [file, setFile] = useState<File | null>(null);
-  const [ownerId, setOwnerId] = useState("");
   const [preview, setPreview] = useState<CustomerImportPreview | null>(null);
   const [result, setResult] = useState<CustomerImportCommitResult | null>(null);
   const [templateBusy, setTemplateBusy] = useState(false);
@@ -118,25 +113,12 @@ export function CustomersImportPage() {
   const [commitError, setCommitError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
-  const executivesQuery = useQuery({
-    queryKey: ["assignable-executives"],
-    queryFn: ({ signal }) => fetchAssignableExecutives(signal),
-    enabled: canAssign && !forbidden,
-    staleTime: 60_000,
-    retry: false,
-  });
-  const executives = executivesQuery.data ?? [];
-  const execForbidden =
-    executivesQuery.isError && isApiErrorStatus(executivesQuery.error, 403);
-  const showOwnerSelect = canAssign && !execForbidden;
-
   const reset = () => {
     setFile(null);
     setPreview(null);
     setResult(null);
     setPreviewError(null);
     setCommitError(null);
-    setOwnerId("");
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -208,7 +190,6 @@ export function CustomersImportPage() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("mode", "commit");
-      if (showOwnerSelect && ownerId) formData.append("ownerId", ownerId);
       const data = await apiRequest<CustomerImportCommitResult>("/admin/import/customers", {
         method: "POST",
         formData,
@@ -296,6 +277,26 @@ export function CustomersImportPage() {
         </span>
       ),
     },
+    {
+      key: "salesExecutive",
+      header: "Sales Executive",
+      cell: (row) => (
+        <div className="flex min-w-[150px] max-w-xs flex-col gap-0.5">
+          <span className="text-sm text-ink">{row.salesExecutive || "—"}</span>
+          {row.salesExecutiveWarning ? (
+            <span className="text-xs leading-snug text-warning">{row.salesExecutiveWarning}</span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "salesExecutiveContact",
+      header: "Sales Executive Contact",
+      className: "whitespace-nowrap",
+      cell: (row) => (
+        <span className="font-mono text-xs text-ink">{row.salesExecutiveContact || "—"}</span>
+      ),
+    },
   ];
 
   return (
@@ -312,7 +313,7 @@ export function CustomersImportPage() {
         <div className="flex flex-col gap-4">
           <SectionCard
             title="Spreadsheet file"
-            description="Columns: Name, Address, GSTIN, PAN, Email, Contact (mobile). Name, Address and Contact are required on every row."
+            description="Columns: Name, Address, GSTIN, PAN, Email, Contact (mobile), Sales Executive, Sales Executive Contact. Name, Address and Contact are required on every row."
           >
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -325,9 +326,16 @@ export function CustomersImportPage() {
                   {templateBusy ? "Preparing template…" : "Download template"}
                 </Button>
                 <p className="text-xs leading-relaxed text-muted">
-                  Empty .xlsx template with the six headers (no sample rows).
+                  Empty .xlsx template with the eight headers (no sample rows).
                 </p>
               </div>
+              <p className="text-xs leading-relaxed text-muted">
+                Sales Executive Contact is matched by mobile number to a sales executive account.
+                The Sales Executive name is only a label and is not matched. Assignment comes only
+                from the template&apos;s Sales Executive Contact column: if no active sales
+                executive has that number, nobody is assigned — new customers are imported
+                unassigned and existing customers keep their current owner.
+              </p>
               {templateError ? <ErrorBanner>{templateError}</ErrorBanner> : null}
 
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -426,7 +434,7 @@ export function CustomersImportPage() {
                   rows={preview.rows}
                   rowKey={(row) => String(row.row)}
                   caption="Customer import preview rows"
-                  minWidthClass="min-w-[1120px]"
+                  minWidthClass="min-w-[1400px]"
                   empty={
                     <EmptyState
                       title="No data rows"
@@ -436,42 +444,6 @@ export function CustomersImportPage() {
                 />
 
                 <div className="flex flex-col gap-3 border-t border-border pt-4">
-                  {showOwnerSelect ? (
-                    <div className="max-w-md">
-                      <FormField
-                        label="Assign new customers to"
-                        htmlFor="import-owner"
-                        hint="Applies to newly created customers only — existing customers keep their current owner."
-                      >
-                        <select
-                          id="import-owner"
-                          value={ownerId}
-                          onChange={(event) => setOwnerId(event.target.value)}
-                          disabled={committing || executivesQuery.isLoading}
-                          className={selectClass}
-                        >
-                          <option value="">
-                            {executivesQuery.isLoading ? "Loading sales executives…" : "Unassigned"}
-                          </option>
-                          {executives.map((executive) => (
-                            <option key={executive.id} value={executive.id}>
-                              {executive.name}
-                            </option>
-                          ))}
-                        </select>
-                      </FormField>
-                      {executivesQuery.isError ? (
-                        <InlineLoadError
-                          className="mt-1"
-                          message="Couldn't load sales executives."
-                          onRetry={() => void executivesQuery.refetch()}
-                        />
-                      ) : null}
-                    </div>
-                  ) : execForbidden ? (
-                    <p className="text-xs text-muted">New customers will be imported unassigned.</p>
-                  ) : null}
-
                   {commitError ? <ErrorBanner>{commitError}</ErrorBanner> : null}
 
                   <div className="flex flex-wrap items-center gap-3">
