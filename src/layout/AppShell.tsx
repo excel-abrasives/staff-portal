@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { apiDownloadFile, apiErrorMessage } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ROUTE_PERMISSIONS, canSeePermission, roleLabel } from "../lib/permissions";
 import { useDialogFocus } from "../lib/useDialogFocus";
@@ -31,6 +32,7 @@ import {
   WalletIcon,
 } from "../components/Icons";
 import { PageHeaderHostContext } from "./headerHost";
+import { useToast } from "../components/Toast";
 
 interface NavItem {
   to: string;
@@ -334,8 +336,10 @@ function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
 
 export function AppShell() {
   const { user, permissions } = useAuth();
+  const toast = useToast();
   const location = useLocation();
   const { loggingOut, logout } = useLogout();
+  const [androidBusy, setAndroidBusy] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -376,6 +380,22 @@ export function AppShell() {
   const openPasswordFromDrawer = () => {
     setNavOpen(false);
     setPasswordOpen(true);
+  };
+
+  const handleAndroidDownload = async () => {
+    if (androidBusy) return;
+    setAndroidBusy(true);
+    try {
+      await apiDownloadFile(
+        "/app/android",
+        "excel-sales.apk",
+        "application/vnd.android.package-archive",
+      );
+    } catch (err) {
+      toast.show(apiErrorMessage(err), "error");
+    } finally {
+      setAndroidBusy(false);
+    }
   };
 
   const fallbackTitle = pageTitle(location.pathname);
@@ -492,6 +512,19 @@ export function AppShell() {
               ) : null}
               <div ref={setHeaderSlot} className="min-w-0 flex-1" />
             </div>
+            {user?.role === "SALES_EXEC" ? (
+              <Button
+                variant="primary"
+                size="sm"
+                loading={androidBusy}
+                aria-label="Get App"
+                icon={<DownloadIcon className="h-3.5 w-3.5 shrink-0" />}
+                onClick={() => void handleAndroidDownload()}
+                className="shrink-0"
+              >
+                <span className="hidden sm:inline">Get App</span>
+              </Button>
+            ) : null}
             <NotificationsBell />
           </div>
         </header>
